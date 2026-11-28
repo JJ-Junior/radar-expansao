@@ -23,6 +23,8 @@
 | `src/app/` | Dashboard Streamlit (lê só a gold) | Lógica de cálculo do ranking |
 | `n8n/` | Workflow exportado em `.json` **sem credenciais** | Exportação com credenciais |
 | `site/` | Site de apoio (documentação + vitrine de dados) | Build (`dist/`), `node_modules/` |
+| `infra/` | Modelos de configuração da infraestrutura (Supabase e n8n via Docker), SQL inicial de schemas/papéis e script de backup — só com marcadores `<...>` | `.env` real, senhas, tokens, IP, nome de máquina ou domínio |
+| `docs/` | Guias (`instalacao.md`), divisão de tarefas (`responsabilidades.md`) e prints em `docs/img/` | Detalhes do servidor do squad |
 | `docs/img/` | Prints do dashboard e da execução do n8n | — |
 | raiz | `README.md`, `requirements.txt`, `.env.example`, `.gitignore` | `.env`, `.venv/`, `__pycache__/`, dados locais |
 
@@ -117,6 +119,10 @@ load_dotenv()  # credenciais vêm do .env, nunca do código
 - Credenciais só por variável de ambiente (`.env` local, `st.secrets` no Streamlit Cloud, credencial do n8n).
 - Toda chamada de API: `timeout`, `try/except`, até 3 tentativas e registro em `bronze.execucao`.
 - Funções pequenas, com docstring de uma linha. Comentários explicam o **porquê**, não o óbvio.
+- Scripts de `src/` rodam **como módulo, a partir da raiz do repositório** (`python -m src.ingestao.carga_inicial`),
+  para os imports `from src.ingestao.comum import ...` funcionarem em qualquer máquina.
+- Arquivos de `sql/` são **idempotentes** (`IF NOT EXISTS`, `CREATE OR REPLACE`, `ON CONFLICT DO NOTHING`) e rodam como `etl_radar`
+  pelo `python -m src.transformacao.criar_estrutura`.
 
 ## 5. O assistente de IA SEMPRE deve
 
@@ -130,12 +136,13 @@ load_dotenv()  # credenciais vêm do .env, nunca do código
 - Atualizar o `spec.md` **no mesmo commit** quando mudar tabela, coluna, endpoint ou regra.
 - Atualizar o `prd.md` quando mudar critério ou peso do ranking.
 - Registrar em `prompts/` os prompts que geraram entregas relevantes (modelo em `prompts/README.md`).
+- Atualizar o `README.md` **no mesmo commit/PR** de cada etapa concluída (o README é montado ao longo do projeto).
 - Mostrar o `git status` e a lista de arquivos antes de qualquer commit.
 - Escrever em português do Brasil (código, comentários, mensagens e documentação).
 
 ## 6. O assistente de IA NUNCA deve
 
-- Apagar, truncar ou atualizar dados da **bronze** (ela só recebe `INSERT`).
+- Apagar, truncar ou atualizar as respostas da **bronze** (`bronze.api_resposta` só recebe `INSERT`; só as tabelas de controle são atualizadas).
 - Transformar dado na ingestão.
 - Colocar chave, senha, token ou string de conexão em código, notebook, SQL, workflow exportado ou documentação.
 - Commitar `.env`, `.venv/`, `__pycache__/`, `.ipynb_checkpoints/`, dados locais ou configurações locais de ferramentas.

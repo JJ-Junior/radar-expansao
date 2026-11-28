@@ -1,6 +1,17 @@
 # Radar de Expansão
 
-> **Status:** em construção — Etapa 1 (planejamento). Seções marcadas com _(a preencher)_ serão completadas ao longo do projeto.
+> **Status:** em construção. Seções marcadas com _(a preencher)_ serão completadas ao longo do projeto.
+>
+> | Etapa | Situação |
+> |---|---|
+> | 1 · Planejamento (`prd.md`, `spec.md`, `agents.md`) | ✅ rascunhos em revisão pelo squad |
+> | 2 · Exploração das APIs | ✅ concluída (achados em `spec.md`, seção 2) |
+> | 3 · Camada bronze (ingestão em Python) | ✅ concluída: 13 recursos carregados no banco do projeto; incremental sem duplicar |
+> | 4 · Camada silver (modelo estrela) | ✅ concluída: 5 dimensões, 2 fatos, 12 testes de qualidade passando |
+> | 5 · Camada gold (ranking, contexto macro, semáforo) | ✅ concluída: tabelas de consumo + parâmetros do ranking + coordenadas e estimativas do simulador de região (P9) + semáforo com janela móvel até o último fechamento, 25 testes de qualidade passando |
+> | 6 · n8n | ✅ cenário A agendado (segunda 06:00) e cenário B validado; workflows exportados em `n8n/` |
+> | 7 · Dashboard Streamlit | ✅ app com 6 páginas (inclui o simulador de região) lendo a gold pela API REST, com cópia de contingência; publicado em https://radar-expansao.streamlit.app |
+> | Extra · Site de apoio | ✅ publicado em https://radar-expansao.lovelearning.com.br |
 
 Sistema que cruza dados oficiais do **IBGE** e do **Banco Central** para responder a uma pergunta de negócio:
 **onde abrir a próxima unidade — e se o momento econômico favorece abrir agora ou esperar.**
@@ -8,7 +19,8 @@ Sistema que cruza dados oficiais do **IBGE** e do **Banco Central** para respond
 Projeto Integrador do Data Challenger 2 da Pós Tech em Engenharia de Dados & IA, no cenário da consultoria fictícia **Bússola Pública**.
 
 - **Repositório:** https://github.com/JJ-Junior/radar-expansao
-- **Dashboard publicado:** em breve
+- **Site de apoio:** https://radar-expansao.lovelearning.com.br
+- **Dashboard publicado:** https://radar-expansao.streamlit.app
 - **Entrega:** 20/12/2026
 
 ---
@@ -30,25 +42,94 @@ tamanho de mercado com poder de compra, concorrência (academias por habitante) 
 
 ```mermaid
 flowchart LR
-    IBGE[API IBGE<br/>Localidades + Agregados] --> ING[Ingestão Python<br/>src/ingestao]
-    BCB[API BCB<br/>SGS] --> ING
-    N8N[n8n<br/>agenda semanal] -.dispara.-> ING
-    ING --> B[(bronze<br/>JSON original)]
+    IBGE[API IBGE<br/>Localidades + Agregados] --> PY[Cenário A<br/>container Python]
+    BCB[API BCB<br/>SGS] --> PY
+    IBGE --> WF[Cenário B<br/>nós do n8n]
+    BCB --> WF
+    N8N[n8n<br/>agenda semanal] -.->|A: dispara por HTTP interno| PY
+    N8N -.->|B: executa| WF
+    PY -->|origem_carga = python| B[(bronze<br/>JSON original)]
+    WF -->|origem_carga = n8n| B
     B --> S[(silver<br/>modelo estrela)]
     S --> G[(gold<br/>tabelas de consumo)]
-    G --> APP[Streamlit<br/>dashboard]
+    G -->|API REST| APP[Streamlit Cloud<br/>dashboard]
+    G -->|JSON exportado| SITE[Site de apoio<br/>servidor autohospedado]
 ```
 
-Detalhes completos (endpoints, modelo das tabelas, regras de transformação, lotes e carga incremental) em [`spec.md`](spec.md).
+**Supabase e n8n autohospedados via Docker.** O dashboard lê só a camada gold, pela API REST do Supabase, com permissão somente leitura.
+Na internet ficam só o site de apoio e a API de leitura da gold; Studio e n8n são administrados apenas por túnel SSH.
 
-## 4. Dashboard
+Detalhes completos (endpoints, modelo das tabelas, regras de transformação, lotes, carga incremental e os dois cenários de ingestão) em [`spec.md`](spec.md).
 
-- **Link do app publicado:** em breve
-- **Prints:** _(a preencher — imagens em `docs/img/`)_
+## 4. Infraestrutura (Supabase e n8n autohospedados via Docker)
 
-## 5. Como rodar o projeto
+O banco (Supabase) e a automação (n8n) rodam em containers Docker num servidor próprio, sem nenhuma porta exposta na internet:
+
+- **Supabase em perfil enxuto:** Postgres, API REST, gateway e Studio — só o necessário para o Lakehouse.
+- **API REST restrita:** expõe somente o schema `gold`, por um papel somente leitura com RLS; é por ela que o dashboard lê os dados.
+- **n8n** com versão fixa, fuso `America/Sao_Paulo` e limpeza automática do histórico de execuções.
+- **Acesso** pelos desenvolvedores via túnel SSH; backup diário das três camadas com teste de restauração.
+
+Guia passo a passo, com pré-requisitos, geração de segredos, SQL inicial, backup e problemas comuns:
+[`docs/instalacao.md`](docs/instalacao.md). Modelos de configuração (só com marcadores, sem segredos) em [`infra/`](infra/).
+
+## 5. Dashboard
+
+- **Link do app publicado:** https://radar-expansao.streamlit.app (Streamlit Cloud, lendo a gold ao vivo pela API)
+- **Prints** (app publicado, lendo a API ao vivo, 27/11/2026):
+
+| Visão geral | Simulador de região |
+|---|---|
+| ![Visão geral do dashboard](docs/img/dashboard-visao-geral.png) | ![Simulador de região](docs/img/dashboard-simulador.png) |
+| **Ranking** | **Momento econômico** |
+| ![Ranking](docs/img/dashboard-ranking.png) | ![Momento econômico](docs/img/dashboard-momento-economico.png) |
+
+Feito para o diretor de expansão entender **em 30 segundos** quais cidades priorizar e por quê. Código em
+[`src/app/`](src/app/); tema em [`.streamlit/config.toml`](.streamlit/config.toml) (escuro, verde-limão como cor de marca e
+escala azul como cor de dado, igual ao site de apoio).
+
+| Página | O que mostra | Perguntas do `prd.md` |
+|---|---|---|
+| **Visão geral** | semáforo do momento econômico com a justificativa, as 5 unidades recomendadas (nota, posição, população e 2 pontos fortes), por que cidades bem colocadas ficaram fora, mapa das 687 cidades (tamanho = população, cor = nota) e números de contexto | P7, P8 |
+| **Ranking** | tabela filtrável por região, UF, faixa de população e nome, com as notas de cada critério, gráfico do top 10 do recorte, download em CSV e um simulador de pesos (só para comparar; o ranking oficial não muda) | P2, P4, P5 |
+| **Município** | nota final, posições (Brasil, região, UF), nota e peso de cada critério, indicadores com percentil no universo e medianas, alertas de dados incompletos e de verificar concorrência | P1, P3, P8 |
+| **Simulador de região** | cidade central (qualquer município) + raio de 10 a 300 km: mapa com o círculo do raio, ranking local (posição no raio e no Brasil, distância, notas, população projetada e lacuna de academias), resumo da região e o aviso das estimativas | P9 |
+| **Momento econômico** | Selic, IPCA (mês e 12 meses) e dólar no tempo (média do mês, marcada como parcial no mês corrente, e último fechamento com a data) + linha do tempo do semáforo mês a mês | P6, P7 |
+| **Como o ranking é calculado** | critérios, pesos, sentido e fontes (lidos da gold), regras do cálculo e da lista recomendada, regras do semáforo e o caminho bronze → silver → gold | P8 |
+
+**De onde vêm os dados.** O app só lê e apresenta: o ranking, as notas, a lista recomendada e o semáforo vêm prontos da
+camada gold; a distância do simulador de região é calculada no app (haversine) a partir das coordenadas da gold, e o
+semáforo exibido é o de `gold.momento_atual` (janela até o último fechamento). A leitura é pela API REST do Supabase, com papel somente leitura, guardada em cache por 10 minutos
+([`src/app/dados.py`](src/app/dados.py)). Se faltar segredo ou a API não responder, o app usa a cópia da gold em
+`site/dados/*.json` (a mesma do site de apoio) e mostra no topo o aviso **"Dados de <data>"**.
+
+**Rodar no computador** (na raiz do repositório, com o ambiente virtual ativo):
+
+```powershell
+pip install -r requirements.txt
+streamlit run src/app/app.py
+```
+
+Sem segredos, o app abre com a cópia da gold. Para ler a API, preencha `SUPABASE_URL`, `SUPABASE_ANON_KEY` e
+`SUPABASE_CHAVE_LEITURA` no `.env` ou em `.streamlit/secrets.toml` (modelo em
+[`.streamlit/secrets.toml.example`](.streamlit/secrets.toml.example)).
+
+**Publicar no Streamlit Cloud** ([share.streamlit.io](https://share.streamlit.io)):
+
+1. **Create app** → *Deploy a public app from GitHub*.
+2. Repositório `JJ-Junior/radar-expansao`, branch `junior`, arquivo principal `src/app/app.py`.
+3. **Advanced settings** → Python 3.12 e, em **Secrets**, as três linhas do modelo com os valores reais:
+   `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SUPABASE_CHAVE_LEITURA`.
+4. **Deploy**. Sem o aviso "Dados de …" no topo, o app está lendo a API ao vivo.
+
+## 6. Como rodar o projeto
 
 _(roteiro completo em [`spec.md`](spec.md#10-stack-e-como-rodar); resumo abaixo)_
+
+**Passo 0 — subir a infraestrutura:** Supabase e n8n via Docker, papéis e schemas criados, conforme
+[`docs/instalacao.md`](docs/instalacao.md). Com o túnel SSH aberto, o banco fica acessível em `localhost:5432`.
+
+**Passo 1 — ambiente local:**
 
 ```powershell
 git clone https://github.com/JJ-Junior/radar-expansao.git
@@ -57,14 +138,93 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 Copy-Item .env.example .env   # preencha com as credenciais do seu banco
+Copy-Item .streamlit\secrets.toml.example .streamlit\secrets.toml   # segredos do dashboard
 ```
 
-A conexão com o Supabase usa o **Session pooler** (IPv4): a conexão direta do Supabase é só IPv6 e falha em várias redes
-e no Streamlit Cloud. Os campos estão explicados no [`.env.example`](.env.example).
+Os campos estão explicados no [`.env.example`](.env.example) e no [`.streamlit/secrets.toml.example`](.streamlit/secrets.toml.example).
 
-Comandos de carga, transformação e do dashboard: _(a preencher quando os scripts existirem)_.
+**Passo 2 — criar as tabelas da bronze** (idempotente; roda os arquivos de `sql/bronze/` na ordem):
 
-## 6. Estrutura do repositório
+```powershell
+python -m src.transformacao.criar_estrutura --camadas bronze
+```
+
+**Passo 3 — carga da bronze** (cenário A, Python):
+
+```powershell
+python -m src.ingestao.carga_inicial          # todo o histórico do IBGE e do BCB, em lotes
+python -m src.ingestao.carga_incremental      # só o que é novo ou foi revisado (o que o n8n roda toda semana)
+```
+
+Cada fonte também roda sozinha (`--fonte ibge` ou `--fonte bcb`, ou `python -m src.ingestao.bcb_sgs --modo incremental`).
+Ao final, o terminal mostra uma tabela por recurso (status, chamadas, respostas novas, segundos), e o mesmo resultado fica em
+`bronze.execucao`. Rodar de novo não duplica nada: respostas iguais são reconhecidas pelo hash.
+
+**Passo 4 — camada silver** (cria as tabelas, transforma a bronze e roda os testes de qualidade):
+
+```powershell
+python -m src.transformacao.criar_estrutura --camadas silver
+python -m src.transformacao.executar
+```
+
+A transformação é a função SQL `silver.atualizar()`: "achata" o JSON do IBGE em município + ano + valor, converte tipos,
+troca os símbolos da fonte (`-`, `...`, `X`, `..`) por nulo com uma flag explicando o motivo e grava sem duplicar.
+Ao final, o terminal mostra os 12 testes de qualidade (esperado × obtido); se algum falhar, o comando termina com erro.
+
+**Passo 5 — camada gold** (ranking, indicadores por município, contexto macro e semáforo):
+
+```powershell
+python -m src.transformacao.criar_estrutura --camadas gold
+python -m src.transformacao.executar            # silver + gold, com os testes de cada camada
+```
+
+A gold é recalculada inteira pela função SQL `gold.atualizar()` seguindo as regras do [`prd.md`](prd.md) (seção 4):
+notas de 0 a 100 por percentil, peso redistribuído quando falta dado, espaço competitivo limitado aos percentis 5% e 95%,
+e as **5 unidades recomendadas com renda acima da mediana do universo e no máximo uma cidade por região imediata**. Ao final, o terminal mostra os testes,
+as 5 recomendadas, o top 10 e o semáforo do momento econômico.
+
+**Passo 6 — dashboard:** `streamlit run src/app/app.py` (detalhes e publicação na seção 5).
+
+**Passo 7 — automação no n8n:** importar os workflows de [`n8n/`](n8n/README.md) (sem credenciais; criar no n8n as
+credenciais `Radar · Postgres etl_radar` e `Radar · X-Radar-Token`) e ativar o **Radar · Cenário A**, que roda toda
+segunda às 06:00 (America/Sao_Paulo). O container de ETL que ele dispara está em [`infra/radar-etl/`](infra/radar-etl/)
+e no guia de instalação ([`docs/instalacao.md`](docs/instalacao.md), seção 4.1).
+
+### 6.1 Automação: cenário A × cenário B
+
+Os dois cenários do enunciado foram construídos e gravam na **mesma bronze**, com o mesmo contrato
+(`bronze.api_resposta` + `bronze.execucao`, separados por `origem_carga`), a mesma trava contra execução simultânea
+(`bronze.trava_carga`) e a **mesma transformação** (as regras SQL da silver e da gold, rodadas por
+`src/transformacao/executar.py`). A diferença é quem chama as APIs. Detalhes em [`spec.md`](spec.md#8-ingestão-e-automação-dois-cenários).
+
+| | **Cenário A** — n8n agenda, Python ingere | **Cenário B** — o n8n ingere |
+|---|---|---|
+| Workflow | **Radar · Cenário A**: agenda → `GET /saude` → `POST /rodar/cenario-a` → resultado (4 nós de trabalho) | **Radar · Cenário B**: trava → último período salvo → `/periodos` do IBGE → monta as chamadas → sub-workflow por chamada (GET + `INSERT`) → fecha a execução → `POST /rodar/transformar` → solta a trava |
+| Quem chama IBGE e BCB | `src/ingestao/` (Python, `requests`) no container de ETL | nós *HTTP Request* do n8n |
+| Lotes do IBGE | 1 ano × todos os municípios (divide por UF só se passar do limite) | sempre ano × UF (27 chamadas por ano), para respostas pequenas na memória do n8n |
+| Alcance | histórico completo + incremental semanal | anos recentes (`ANO_INICIO = 2022`) + incremental semanal |
+| Agenda | **ativo**: segunda 06:00 | **desligado** por padrão (manual); se ativado, segunda 07:00 |
+| Erros | código de saída do script → HTTP 500 → execução com erro no n8n; 409 (trava) registrado sem erro | retry de 3 tentativas por chamada; lote com erro marca o recurso como `erro` em `bronze.execucao`; a trava é solta mesmo com erro (e por um *error workflow* se o fluxo quebrar) |
+| Revisão em PR | código Python com `CONFIG` no topo | JSON exportado (mais difícil de revisar) |
+| Ponto forte | uma implementação para carga inicial e incremental; testável fora do n8n | toda a ingestão visível num fluxo só, chamada por chamada |
+| Ponto fraco | um container a mais para manter | lógica espalhada em nós; memória e número de chamadas exigem cuidado |
+
+**Validação (27/11/2026, servidor do projeto):**
+
+| Execução | Resultado | Duração | Bronze |
+|---|---|---|---|
+| Cenário A (real) | sucesso: carga `sem_novidade` nos 14 recursos + silver/gold | 23 s | nenhuma resposta nova (`origem_carga = 'python'`: 73) |
+| Cenário B (teste, 1ª carga do n8n) | sucesso: 14 recursos, 368 chamadas, 0 erro, transformação 200, trava solta | 3 min 48 s | +368 respostas com `origem_carga = 'n8n'` |
+
+Depois do cenário B, o ranking, as 5 recomendadas e o semáforo ficaram iguais, e os 25 testes de qualidade da gold
+seguiram passando: a silver não duplica fatos quando as duas origens trazem o mesmo dado.
+
+**Escolha para a entrega: cenário A** como rotina oficial (agenda ativa). O cenário B fica pronto para demonstração e para a
+comparação: como as duas cargas convivem na bronze, a silver pode ser gerada só com uma origem
+(`python -m src.transformacao.executar --origem n8n` ou `--origem python`) e os resumos de controle comparados
+(`spec.md`, seção 8.5).
+
+## 7. Estrutura do repositório
 
 | Pasta / arquivo | Conteúdo |
 |---|---|
@@ -76,21 +236,32 @@ Comandos de carga, transformação e do dashboard: _(a preencher quando os scrip
 | `src/ingestao/` | Coleta das APIs → bronze |
 | `src/transformacao/` | Bronze → silver → gold |
 | `src/app/` | Dashboard Streamlit |
-| `n8n/` | Workflow de automação exportado (sem credenciais) |
+| `n8n/` | Workflows do n8n exportados (sem credenciais) e guia de importação |
 | `site/` | Site de apoio (documentação + vitrine de dados) |
+| `infra/` | Modelos de configuração do Supabase e do n8n, SQL inicial de papéis e script de backup |
+| `docs/instalacao.md` | Guia de instalação da infraestrutura |
+| `docs/responsabilidades.md` | Frentes de trabalho, tarefas e prazos do squad |
 | `docs/img/` | Prints do dashboard e da execução do n8n |
 
-## 7. Fontes de dados
+## 8. Fontes de dados
 
 - **IBGE** — API de Localidades e API de Agregados v3 (`servicodados.ibge.gov.br`): população estimada, Censo 2022, PIB dos Municípios, IPCA, Cadastro Central de Empresas.
 - **Banco Central do Brasil** — Sistema Gerenciador de Séries Temporais (SGS, `api.bcb.gov.br`): meta da Selic e câmbio do dólar.
 
-## 8. Como eu usei IA neste projeto
+## 9. Como eu usei IA neste projeto
 
 _(a preencher ao longo do projeto)_ — o processo segue três documentos escritos antes do código
 (`prd.md`, `spec.md`, `agents.md`) e o registro dos prompts em [`prompts/`](prompts/README.md):
 o que foi pedido, o que o assistente de IA entregou e o que o squad precisou ajustar.
 
-## 9. Squad
+## 10. Squad
 
-_(a preencher)_
+**DROP Database — Squad #21001**
+
+- José Martins (Junior)
+- Marco Pereira
+- Mario Castilho
+- Rodrigo Oliveira (Rodrigo Cesar Silva De Oliveira)
+- Rodrigo Vincensi
+
+Frentes, tarefas, prazos e forma de trabalho do squad: [`docs/responsabilidades.md`](docs/responsabilidades.md).
