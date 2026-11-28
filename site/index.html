@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Radar de Expansão · Squad DROP Database</title>
+  <meta name="description" content="Vitrine de expansão para uma rede de academias: o momento econômico, o mapa do Brasil por regiões e as cidades mais prontas para uma nova unidade, com dados abertos do IBGE e do Banco Central.">
+  <!-- prévia ao compartilhar o link (imagem gerada por src/exportacao/gerar_previa.py com os dados reais) -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Radar de Expansão · Squad DROP Database">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:url" content="https://radar-expansao.lovelearning.com.br/">
+  <meta property="og:title" content="Radar de Expansão · Squad DROP Database">
+  <meta property="og:description" content="Abra onde o Brasil está pronto. Ranking de cidades para uma rede de academias, com dados do IBGE e do Banco Central.">
+  <meta property="og:image" content="https://radar-expansao.lovelearning.com.br/img/previa.jpg">
+  <meta property="og:image:secure_url" content="https://radar-expansao.lovelearning.com.br/img/previa.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Radar de Expansão: momento econômico e as 5 cidades recomendadas para abrir uma academia">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Radar de Expansão · Squad DROP Database">
+  <meta name="twitter:description" content="Abra onde o Brasil está pronto. Ranking de cidades para uma rede de academias, com dados do IBGE e do Banco Central.">
+  <meta name="twitter:image" content="https://radar-expansao.lovelearning.com.br/img/previa.jpg">
+  <meta name="twitter:image:alt" content="Radar de Expansão: momento econômico e as 5 cidades recomendadas para abrir uma academia">
+  <link rel="canonical" href="https://radar-expansao.lovelearning.com.br/">
+  <meta name="theme-color" content="#0b0d0f">
+  <link rel="icon" href="img/radar.svg" type="image/svg+xml">
+
+  <!-- Tema salvo antes de pintar a página (evita piscar) -->
+  <script>
+    try { const t = localStorage.getItem("radar-tema"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+    document.documentElement.classList.add("js");
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Archivo:wdth,wght@62..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <!-- Versão dos arquivos (cache-busting): no servidor, o atualizar.sh troca __VERSAO__ pelo hash do commit
+       em todo este arquivo. Módulo novo em js/ precisa entrar no importmap abaixo. -->
+  <meta name="radar-versao" content="__VERSAO__">
+  <link rel="stylesheet" href="css/estilo.css?v=__VERSAO__">
+
+  <!-- Bibliotecas por CDN, versões fixas -->
+  <script defer src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "./js/busca.js": "./js/busca.js?v=__VERSAO__",
+      "./js/cards.js": "./js/cards.js?v=__VERSAO__",
+      "./js/dados.js": "./js/dados.js?v=__VERSAO__",
+      "./js/dica.js": "./js/dica.js?v=__VERSAO__",
+      "./js/explorar.js": "./js/explorar.js?v=__VERSAO__",
+      "./js/ficha.js": "./js/ficha.js?v=__VERSAO__",
+      "./js/formato.js": "./js/formato.js?v=__VERSAO__",
+      "./js/geo.js": "./js/geo.js?v=__VERSAO__",
+      "./js/grafico-radar.js": "./js/grafico-radar.js?v=__VERSAO__",
+      "./js/hero-radar.js": "./js/hero-radar.js?v=__VERSAO__",
+      "./js/indicadores.js": "./js/indicadores.js?v=__VERSAO__",
+      "./js/macro.js": "./js/macro.js?v=__VERSAO__",
+      "./js/mapa-regioes.js": "./js/mapa-regioes.js?v=__VERSAO__",
+      "./js/menu-municipio.js": "./js/menu-municipio.js?v=__VERSAO__",
+      "./js/metodologia.js": "./js/metodologia.js?v=__VERSAO__",
+      "./js/movimento.js": "./js/movimento.js?v=__VERSAO__",
+      "./js/pitch.js": "./js/pitch.js?v=__VERSAO__",
+      "./js/recomendacao.js": "./js/recomendacao.js?v=__VERSAO__",
+      "./js/simulador.js": "./js/simulador.js?v=__VERSAO__"
+    }
+  }
+  </script>
+  <script type="module" src="js/main.js?v=__VERSAO__"></script>
+</head>
+<body>
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="topo">
+    <div class="topo__interno">
+      <a class="marca" href="./" aria-label="Radar de Expansão, Squad DROP Database, início">
+        <svg class="marca__icone" viewBox="0 0 32 32" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <path d="M16 27a11 11 0 1 1 11-11" opacity=".45"/>
+            <path d="M16 21.5a5.5 5.5 0 1 1 5.5-5.5" opacity=".75"/>
+            <path d="M16 16 24.5 7.5"/>
+          </g>
+          <circle cx="16" cy="16" r="2.4" fill="currentColor"/>
+        </svg>
+        <span class="marca__textos">
+          <span class="marca__nome">Radar de Expansão</span>
+          <span class="marca__squad"><span class="marca__sep" aria-hidden="true">·</span> Squad DROP <span class="marca__longo">Database</span><span class="marca__curto">DB</span></span>
+        </span>
+      </a>
+      <nav class="topo__nav" aria-label="Seções">
+        <a href="#agora">Quando</a>
+        <a href="#mapa">Onde</a>
+        <a href="#top">Top cidades</a>
+        <a href="#explorar-cidades">Explorar</a>
+        <a href="#simulador">Simular</a>
+        <a href="#ideal">Critérios</a>
+        <a href="#arquitetura">Dados</a>
+      </nav>
+      <a class="topo__dash" href="https://radar-expansao.streamlit.app" target="_blank" rel="noopener" aria-label="Abrir o dashboard (nova aba)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="topo__dash-texto">Dashboard</span><span class="topo__dash-seta" aria-hidden="true">↗</span>
+      </a>
+      <button class="botao-tema" type="button" id="botao-tema" aria-label="Alternar tema claro e escuro">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z" fill="currentColor"/></svg>
+      </button>
+    </div>
+    <div class="previa" id="aviso-previa" role="note" hidden>
+      <span class="previa__tag">Prévia</span>
+      <span>Ranking calculado após a camada gold<span class="previa__longo"> · números reais, direto das APIs do IBGE e do Banco Central</span></span>
+    </div>
+  </header>
+
+  <main id="conteudo">
+
+    <!-- HERO ---------------------------------------------------------------------->
+    <section class="hero" id="inicio" aria-labelledby="titulo-hero">
+      <canvas class="hero__radar" id="hero-radar" aria-hidden="true"></canvas>
+      <button class="pitch-play" type="button" id="pitch-abrir" aria-haspopup="dialog" aria-controls="pitch-modal" aria-label="Assista ao pitch, 4 minutos">
+        <span class="pitch-play__circulo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
+        <span class="pitch-play__rotulo">Assista ao pitch · 4 min</span>
+      </button>
+      <div class="largura hero__grade">
+        <div class="hero__texto">
+          <p class="rotulo">Radar de Expansão · rede de academias</p>
+          <h1 class="hero__titulo" id="titulo-hero">
+            <span class="linha"><span>Abra onde</span></span>
+            <span class="linha"><span>o Brasil</span></span>
+            <span class="linha"><span>está <span class="destaque">pronto.</span></span></span>
+          </h1>
+          <p class="hero__lede" id="hero-lede">Seis critérios do IBGE varrem as cidades com 50 mil habitantes ou mais. Juros, inflação e dólar dizem se a hora é agora.</p>
+          <!-- celular (abaixo de 768 px): o play do pitch fica no canto superior direito do título (posição em pitch.js) -->
+          <button class="pitch-titulo" type="button" id="pitch-titulo" data-abrir-pitch aria-haspopup="dialog" aria-controls="pitch-modal" aria-label="Assista ao pitch, 4 minutos">
+            <span class="pitch-play__circulo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
+          </button>
+
+          <div class="busca" id="busca">
+            <label class="busca__rotulo" for="busca-campo">Buscar uma cidade</label>
+            <div class="busca__caixa">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              <input id="busca-campo" type="search" autocomplete="off" spellcheck="false"
+                     placeholder="Ex.: Campinas, Recife, Sinop" role="combobox" aria-expanded="false"
+                     aria-controls="busca-lista" aria-autocomplete="list">
+            </div>
+            <ul class="busca__lista" id="busca-lista" role="listbox" aria-label="Cidades encontradas" hidden></ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="largura">
+        <dl class="kpis" id="kpis">
+          <div class="kpi"><dt>Cidades avaliadas</dt><dd class="kpi__valor"><span data-kpi="universo">—</span></dd><dd class="kpi__nota" data-kpi="universo-nota"></dd></div>
+          <div class="kpi"><dt>1ª do ranking</dt><dd class="kpi__valor" data-kpi="topo">—</dd><dd class="kpi__nota" data-kpi="topo-nota"></dd></div>
+          <div class="kpi"><dt>Momento</dt><dd class="kpi__valor kpi__valor--texto" data-kpi="momento">—</dd><dd class="kpi__nota" data-kpi="momento-nota"></dd></div>
+          <div class="kpi"><dt>Dados de</dt><dd class="kpi__valor" data-kpi="data">—</dd><dd class="kpi__nota" data-kpi="data-nota"></dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- LETREIRO ----------------------------------------------------------------------->
+    <div class="letreiro" aria-label="Indicadores do momento" role="region">
+      <div class="letreiro__trilho" id="letreiro"></div>
+    </div>
+
+    <!-- 01 QUANDO ---------------------------------------------------------------------->
+    <section class="secao" id="agora" aria-labelledby="titulo-agora">
+      <div class="largura">
+        <header class="secao__cabecalho" data-revela>
+          <p class="rotulo"><span class="rotulo__num">01</span> Quando</p>
+          <h2 id="titulo-agora">Por que agora?</h2>
+          <p class="secao__lede">A academia é o primeiro gasto que o aluno corta. Antes de escolher a cidade, o Radar olha juros, inflação e câmbio — e diz se é hora de abrir ou de segurar o caixa.</p>
+        </header>
+
+        <div class="semaforo" id="semaforo">
+          <div class="semaforo__principal" data-revela>
+            <p class="rotulo" id="semaforo-mes">—</p>
+            <p class="semaforo__recomendacao" id="semaforo-recomendacao">—</p>
+            <p class="semaforo__contexto" id="semaforo-contexto"></p>
+          </div>
+          <ul class="semaforo__sinais" id="semaforo-sinais"></ul>
+        </div>
+
+        <div class="historico-bloco" data-revela>
+          <h3 class="subtitulo">A recomendação, mês a mês</h3>
+          <div class="historico" id="historico-momento" role="img"></div>
+          <div class="legenda" id="historico-legenda"></div>
+        </div>
+
+        <div class="graficos-macro" id="graficos-macro"></div>
+        <p class="fonte-nota">Banco Central do Brasil, SGS 432 (meta da Selic) e 10813 (dólar) · IBGE, agregado 7060 (IPCA).</p>
+      </div>
+    </section>
+
+    <!-- 02 ONDE: MAPA POR REGIÕES ---------------------------------------------------------->
+    <section class="secao secao--mapa" id="mapa" aria-labelledby="titulo-mapa">
+      <div class="largura">
+        <header class="secao__cabecalho" data-revela>
+          <p class="rotulo"><span class="rotulo__num">02</span> Onde</p>
+          <h2 id="titulo-mapa">Do Brasil à região imediata</h2>
+          <p class="secao__lede">Role para o Radar aproximar: região, estado, região intermediária e região imediata do IBGE. Cada ponto laranja é uma cidade avaliada; o tamanho é a população.</p>
+        </header>
+      </div>
+
+      <div class="largura historia">
+        <div class="historia__mapa">
+          <div class="mapa" id="mapa-area">
+            <svg id="mapa-svg" role="img" aria-labelledby="mapa-descricao"></svg>
+            <p class="visualmente-oculto" id="mapa-descricao">Mapa do Brasil por regiões do IBGE, colorido pela nota média das cidades avaliadas em cada recorte.</p>
+            <div class="mapa__carregando" id="mapa-carregando">Carregando as malhas do IBGE…</div>
+            <nav class="mapa__trilha" id="mapa-trilha" aria-label="Recorte do mapa"></nav>
+            <div class="mapa__legenda" id="mapa-legenda"></div>
+          </div>
+        </div>
+        <div class="historia__passos" id="mapa-passos">
+          <!-- os passos da história são gerados a partir dos dados (mapa-regioes.js) -->
+          <div class="passo passo--explorar" id="explorar" data-passo="explorar">
+            <div class="passo__cartao">
+              <p class="passo__nivel">Sua vez</p>
+              <h3>Explore por conta própria</h3>
+              <p>Clique numa área do mapa para descer um nível; use a trilha no topo do mapa para subir. Clique numa cidade para abrir a ficha.</p>
+              <div class="explorar__resumo" id="explorar-resumo" aria-live="polite"></div>
+              <ol class="lista-top" id="explorar-lista"></ol>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 TOP CIDADES ---------------------------------------------------------------------->
+    <section class="secao secao--top" id="top" aria-labelledby="titulo-top">
+      <div class="top__fixo">
+        <div class="largura top__cabecalho">
+          <header class="secao__cabecalho">
+            <p class="rotulo"><span class="rotulo__num">03</span> Top cidades</p>
+            <h2 id="titulo-top">As mais prontas</h2>
+            <p class="secao__lede" id="top-explica"></p>
+          </header>
+          <div class="segmentado" id="top-filtro" role="radiogroup" aria-label="Lista de cidades"></div>
+        </div>
+        <div class="largura top__janela">
+          <ol class="top__trilho" id="top-trilho"></ol>
+          <div class="top__navegar" id="top-navegar">
+            <button type="button" class="top__seta" aria-label="Cidade anterior" aria-controls="top-trilho">←</button>
+            <span class="top__pontos" aria-hidden="true"></span>
+            <span class="top__contador" aria-live="polite"></span>
+            <button type="button" class="top__seta" aria-label="Próxima cidade" aria-controls="top-trilho">→</button>
+          </div>
+          <div class="top-fora" id="top-fora" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 EXPLORAR AS CIDADES ------------------------------------------------------------->
+    <section class="secao" id="explorar-cidades" aria-labelledby="titulo-explorar">
+      <div class="largura">
+        <header class="secao__cabecalho" data-revela>
+          <p class="rotulo"><span class="rotulo__num">04</span> Explorar</p>
+          <h2 id="titulo-explorar">Explorar as cidades</h2>
+          <p class="secao__lede">Um ponto por cidade avaliada; o tamanho é a população e a cor, a nota final. Troque a vista e os mesmos pontos se reorganizam. Passe o mouse para ver os números e clique para abrir a ficha.</p>
+        </header>
+        <div class="explorar__barra">
+          <div class="abas-explorar" id="explorar-abas" role="tablist" aria-label="Forma de ver as cidades"></div>
+          <label class="explorar__busca">
+            <span class="visualmente-oculto">Destacar uma cidade</span>
+            <input id="explorar-busca" type="search" list="explorar-opcoes" placeholder="Destacar uma cidade" autocomplete="off">
+            <datalist id="explorar-opcoes"></datalist>
+          </label>
+        </div>
+        <p class="explorar__frase" id="explorar-frase" aria-live="polite"></p>
+        <div class="explorar__palco" id="explorar-palco" role="tabpanel">
+          <svg class="explorar__eixos" id="explorar-eixos" aria-hidden="true"></svg>
+          <canvas id="explorar-canvas" role="img" aria-label="Cidades avaliadas como pontos; a mesma informação está na tabela abaixo"></canvas>
+        </div>
+        <div class="explorar__rodape">
+          <div class="mapa__legenda explorar__legenda" id="explorar-legenda"></div>
+          <button class="botao botao--fantasma" type="button" id="explorar-ver-tabela" aria-expanded="false" aria-controls="explorar-tabela">Ver como tabela</button>
+        </div>
+        <div class="tabela-rolagem explorar__tabela" id="explorar-tabela" hidden>
+          <table class="tabela">
+            <caption class="visualmente-oculto">Cidades avaliadas pela ordem do ranking</caption>
+            <thead><tr><th scope="col" class="num">Pos.</th><th scope="col">Cidade</th><th scope="col">Região</th><th scope="col" class="num">Nota</th><th scope="col" class="num">Renda</th><th scope="col" class="num">Academias/10 mil</th><th scope="col" class="num">Crescimento</th><th scope="col">Recomendada</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 SIMULE SUA REGIÃO ---------------------------------------------------------------->
+    <section class="secao" id="simulador" aria-labelledby="titulo-simulador">
+      <div class="largura">
+        <header class="secao__cabecalho" data-revela>
+          <p class="rotulo"><span class="rotulo__num">05</span> Simular</p>
+          <h2 id="titulo-simulador">Simule sua região</h2>
+          <p class="secao__lede">Escolha uma cidade central e um raio. O mapa aproxima a região e pinta cada município do raio pela nota; os de fora esmaecem e as cidades de dentro ganham um ranking local, com a distância e a lacuna de academias de cada uma.</p>
+        </header>
+        <div class="sim__controles">
+          <label class="sim__campo">
+            <span class="sim__rotulo">Cidade central</span>
+            <input id="sim-centro" type="search" list="sim-opcoes" autocomplete="off" placeholder="Digite o nome da cidade">
+            <datalist id="sim-opcoes"></datalist>
+          </label>
+          <label class="sim__campo sim__campo--raio">
+            <span class="sim__rotulo">Raio <output id="sim-raio-valor" for="sim-raio">100 km</output></span>
+            <input id="sim-raio" type="range" min="10" max="300" step="10" value="100">
+          </label>
+          <label class="sim__marcar">
+            <input id="sim-pequenas" type="checkbox">
+            <span>Incluir cidades com menos de 50 mil hab. (sem nota)</span>
+          </label>
+          <button class="botao botao--fantasma" type="button" id="sim-copiar">Copiar link da simulação</button>
+        </div>
+        <div class="sim__grade">
+          <div class="sim__mapa">
+            <div class="sim__barra">
+              <div class="abas-explorar" id="sim-abas" role="tablist" aria-label="Forma de ver a região">
+                <button type="button" role="tab" aria-selected="true" tabindex="0" data-vista="mapa" aria-controls="sim-palco">Mapa da região</button>
+                <button type="button" role="tab" aria-selected="false" tabindex="-1" data-vista="ranking" aria-controls="sim-palco">Ranking local</button>
+              </div>
+              <div class="abas-explorar sim__fundo" id="sim-fundo" role="group" aria-label="Fundo do mapa">
+                <button type="button" aria-pressed="false" data-fundo="ruas">Mapa de ruas</button>
+                <button type="button" aria-pressed="true" data-fundo="contornos">Só contornos</button>
+              </div>
+            </div>
+            <div class="explorar__palco sim__palco" id="sim-palco" role="tabpanel">
+              <div class="sim__tiles" id="sim-tiles" aria-hidden="true"></div>
+              <canvas id="sim-canvas" role="img" aria-label="Municípios da região pintados pela nota; a mesma informação está na lista ao lado"></canvas>
+              <p class="sim__credito">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</p>
+            </div>
+            <div class="mapa__legenda explorar__legenda" id="sim-legenda"></div>
+          </div>
+          <div class="sim__lado">
+            <div class="sim__resumo" id="sim-resumo" aria-live="polite"></div>
+            <div class="tabela-rolagem sim__lista" id="sim-lista">
+              <table class="tabela">
+                <caption class="visualmente-oculto">Cidades no raio, pela nota final</caption>
+                <thead><tr><th scope="col" class="num">No raio</th><th scope="col">Cidade</th><th scope="col" class="num">Brasil</th><th scope="col" class="num">Nota</th><th scope="col" class="num">Distância</th><th scope="col" class="num">Lacuna*</th><th scope="col" class="num">Pop. proj.*</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <p class="sim__aviso" id="sim-aviso"></p>
+        <p class="sim__dash"><a class="botao botao--fantasma" href="https://radar-expansao.streamlit.app" target="_blank" rel="noopener">Simular também no dashboard <span aria-hidden="true">↗</span></a> <span>O dashboard do Radar, em Streamlit, tem a mesma simulação, lendo direto a camada gold.</span></p>
+      </div>
+    </section>
+
+    <!-- 06 FICHA -->
+    <section class="secao secao--invertida" id="ficha" aria-labelledby="ficha-nome">
+      <div class="largura">
+        <header class="ficha__cabecalho">
+          <div class="ficha__identidade">
+            <p class="rotulo" id="ficha-sobre"><span class="rotulo__num">06</span> Ficha da cidade</p>
+            <h2 id="ficha-nome">Escolha uma cidade</h2>
+            <p class="ficha__onde" id="ficha-onde">Use a busca, clique num ponto do mapa ou num card.</p>
+            <div class="ficha__selos" id="ficha-selos"></div>
+          </div>
+          <div class="ficha__placar">
+            <span class="ficha__nota-valor" id="ficha-nota">—</span>
+            <span class="ficha__nota-escala" id="ficha-nota-escala"></span>
+            <ul class="ficha__posicoes" id="ficha-posicoes" aria-label="Posições no ranking"></ul>
+          </div>
+        </header>
+        <p class="ficha__resumo" id="ficha-resumo" aria-live="polite"></p>
+        <ul class="ficha__avisos" id="ficha-avisos"></ul>
+
+        <div class="ficha" id="ficha-corpo" hidden>
+          <section class="ficha__porque" id="ficha-porque" aria-labelledby="ficha-porque-titulo">
+            <h3 class="ficha__titulo" id="ficha-porque-titulo">Por que esta cidade</h3>
+            <p class="discreto">Nota de 0 a 100 em cada critério (percentil no universo do ranking). A linha marca 50.</p>
+            <ul class="barras-criterio" id="ficha-criterios"></ul>
+          </section>
+          <section class="ficha__indicadores" aria-labelledby="ficha-ind-titulo">
+            <h3 class="ficha__titulo" id="ficha-ind-titulo">Indicadores</h3>
+            <p class="discreto">Comparados aos 5.571 municípios do Brasil.</p>
+            <dl class="indicadores" id="ficha-indicadores"></dl>
+          </section>
+          <section class="ficha__parecidos" aria-labelledby="ficha-par-titulo">
+            <h3 class="ficha__titulo" id="ficha-par-titulo">Cidades com perfil parecido</h3>
+            <ul class="parecidos" id="ficha-parecidos"></ul>
+            <button class="botao botao--fantasma" type="button" id="ficha-copiar">Copiar link da ficha</button>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- 07 A CIDADE IDEAL ------------------------------------------------------------------>
+    <section class="secao secao--ideal" id="ideal" aria-labelledby="titulo-ideal">
+      <div class="largura ideal">
+        <header class="secao__cabecalho" data-revela>
+          <p class="rotulo"><span class="rotulo__num">07</span> Critérios</p>
+          <h2 id="titulo-ideal">O perfil que o Radar procura</h2>
+          <p class="secao__lede">Cada setor é um critério; o tamanho do setor é o peso na nota final. Gente <em>e</em> renda são a base; pouca concorrência e crescimento fazem a diferença.</p>
+        </header>
+        <div class="ideal__grade">
+          <div class="ideal__radar" id="ideal-radar"></div>
+          <ol class="ideal__lista" id="ideal-lista"></ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- 08 COMO CALCULAMOS ------------------------------------------------------------------>
+    <section class="secao" id="metodo" aria-labelledby="titulo-metodo">
+      <div class="largura">
+        <header class="secao__cabecalho" data-revela>
+          <p class="rotulo"><span class="rotulo__num">08</span> Método</p>
+          <h2 id="titulo-metodo">Como o ranking é calculado</h2>
+        </header>
+
+        <pre class="formula" id="formula" data-revela aria-label="Fórmula da nota final"></pre>
+
+        <div class="compoe" id="compoe-nota" data-revela>
+          <h3 class="compoe__titulo">O que compõe a nota</h3>
+          <ol class="compoe__lista" id="compoe-lista"></ol>
+          <p class="compoe__percentil" id="compoe-percentil"></p>
+        </div>
+
+        <div class="cartoes-regra">
+          <article class="cartao-regra" data-revela><span class="cartao-regra__num">A</span><h3>Universo</h3><p>Só entram cidades com <b data-meta="pop-minima">50.000</b> habitantes ou mais. Abaixo disso, o público pagante de uma unidade de médio porte é pequeno demais.</p></article>
+          <article class="cartao-regra" data-revela><span class="cartao-regra__num">B</span><h3>Percentil</h3><p>Nota 80 em poder de compra quer dizer renda maior que a de 80% das cidades do universo. Todas as notas vão de 0 a 100.</p></article>
+          <article class="cartao-regra" data-revela><span class="cartao-regra__num">C</span><h3>Sentido</h3><p>No espaço competitivo a escala é invertida: menos academias por habitante dá nota maior. Antes, o indicador é limitado aos percentis 5% e 95%, para valores extremos não dominarem a nota.</p></article>
+          <article class="cartao-regra" data-revela><span class="cartao-regra__num">D</span><h3>Dado faltante</h3><p>O peso do critério sem dado é dividido entre os demais, na mesma proporção, e a cidade aparece com o aviso “dados incompletos”.</p></article>
+          <article class="cartao-regra cartao-regra--destaque" data-revela><span class="cartao-regra__num">E</span><h3>As <b data-param="unidades">5</b> recomendadas</h3><p>Percorre o ranking de cima para baixo e escolhe a cidade se ela tiver nota de poder de compra a partir de <b data-param="trava">50</b> (trava de renda) e se a sua região imediata ainda não tiver uma escolhida. O ranking completo não muda.</p></article>
+        </div>
+
+        <div class="duas-colunas">
+          <details class="painel" data-revela open>
+            <summary>Regras do semáforo</summary>
+            <div class="tabela-rolagem">
+              <table class="tabela">
+                <caption class="visualmente-oculto">Regras de cada sinal do semáforo</caption>
+                <thead><tr><th scope="col">Sinal</th><th scope="col">Favorável (+1)</th><th scope="col">Neutro (0)</th><th scope="col">Desfavorável (−1)</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Juros</th><td>Selic caiu 0,5 p.p. ou mais em 12 meses</td><td>entre −0,5 e +0,5 p.p.</td><td>subiu mais de 0,5 p.p.</td></tr>
+                  <tr><th scope="row">Inflação</th><td>IPCA 12m ≤ 4,5% e desacelerando</td><td>só uma das duas</td><td>&gt; 4,5% e acelerando</td></tr>
+                  <tr><th scope="row">Câmbio</th><td>dólar igual ou abaixo de 12 meses antes</td><td>alta de até 10%</td><td>alta acima de 10%</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="discreto">Soma +2 ou mais: <b>expandir agora</b> · 0 ou +1: <b>expandir com cautela</b> · −1 ou menos: <b>esperar</b>. “Acelerando” compara com 3 meses antes.</p>
+          </details>
+          <details class="painel" data-revela open>
+            <summary>Limitações</summary>
+            <ul class="lista-limites">
+              <li>O Radar indica a <b>cidade</b>, não o bairro nem o ponto comercial.</li>
+              <li>Academias contadas são empresas formais da CNAE 93.13-1; estúdios registrados em outra atividade e a concorrência por marca não entram.</li>
+              <li>A renda vem do Censo 2022 e o PIB municipal sai com cerca de dois anos de atraso.</li>
+              <li>A população de 2023 não existe na fonte; ela é interpolada só para o PIB per capita daquele ano.</li>
+              <li>O semáforo olha o passado recente; não é previsão econômica.</li>
+              <li>Aluguel, fluxo de pessoas e viabilidade financeira de cada unidade ficam fora do escopo.</li>
+            </ul>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- 09 ARQUITETURA ---------------------------------------------------------------------->
+    <section class="secao secao--arquitetura" id="arquitetura" aria-labelledby="titulo-arquitetura">
+      <div class="largura">
+        <header class="secao__cabecalho" data-revela>
+          <p class="rotulo"><span class="rotulo__num">09</span> Dados</p>
+          <h2 id="titulo-arquitetura">Do dado bruto ao ranking</h2>
+          <p class="secao__lede">Um Lakehouse em três camadas no Postgres do Supabase autohospedado, atualizado toda semana pelo n8n.</p>
+        </header>
+        <ol class="camadas" id="camadas"></ol>
+        <p class="discreto" id="camadas-nota"></p>
+      </div>
+    </section>
+
+    <!-- CHAMADA FINAL ---------------------------------------------------------------------->
+    <section class="chamada" id="dashboard" aria-labelledby="titulo-chamada">
+      <div class="largura chamada__grade">
+        <h2 class="chamada__titulo" id="titulo-chamada">Veja o Radar completo</h2>
+        <div class="chamada__acoes">
+          <p>Dashboard em Streamlit, lendo direto a camada gold, com filtros e a ficha de cada cidade.</p>
+          <a class="botao botao--escuro" href="https://radar-expansao.streamlit.app" target="_blank" rel="noopener">Abrir o dashboard <span aria-hidden="true">↗</span></a>
+          <a class="botao botao--escuro" href="https://github.com/JJ-Junior/radar-expansao" rel="noopener">Ver o repositório</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <div class="largura rodape__grade">
+      <div>
+        <p class="rodape__marca">Radar de Expansão</p>
+        <p>Data Challenger 2 · Pós Tech em Engenharia de Dados &amp; IA<br>Squad DROP Database #21001</p>
+      </div>
+      <div>
+        <h2 class="rodape__titulo">Fontes</h2>
+        <ul>
+          <li><a href="https://servicodados.ibge.gov.br/api/docs" rel="noopener">IBGE — Localidades, Agregados e Malhas</a></li>
+          <li><a href="https://dadosabertos.bcb.gov.br/" rel="noopener">Banco Central do Brasil — SGS</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2 class="rodape__titulo">Feito com</h2>
+        <p>Python, Supabase, n8n, Streamlit. Site em HTML, CSS e JavaScript com D3, TopoJSON, GSAP e Lenis.</p>
+        <p><a href="https://radar-expansao.streamlit.app" target="_blank" rel="noopener">Dashboard do Radar (Streamlit) ↗</a></p>
+        <p class="discreto" id="rodape-gerado"></p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Pitch em vídeo (abre pelo play do radar do topo ou pelo endereço #pitch) -->
+  <dialog class="pitch-modal" id="pitch-modal" aria-label="Pitch do Radar de Expansão em vídeo, 4 minutos e 33 segundos">
+    <div class="pitch-modal__caixa">
+      <div class="pitch-modal__topo">
+        <p class="pitch-modal__titulo">Pitch · O Radar em 4 minutos</p>
+        <button class="pitch-modal__fechar" type="button" data-fechar aria-label="Fechar o vídeo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <video class="pitch-modal__video" id="pitch-video" controls controlslist="nodownload" playsinline preload="none"
+             poster="img/pitch-poster.jpg?v=__VERSAO__" data-src="video/pitch-radar-expansao.mp4?v=__VERSAO__"></video>
+      <p class="pitch-modal__rodape">Legenda no próprio vídeo.</p>
+    </div>
+  </dialog>
+
+  <noscript><p class="previa">Este site precisa de JavaScript para carregar os dados.</p></noscript>
+</body>
+</html>
