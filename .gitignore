@@ -15,6 +15,7 @@
 
 # --- Python ---------------------------------------------------
 .venv/
+.venv-*/
 venv/
 env/
 __pycache__/
@@ -62,3 +63,4 @@ n8n/*credentials*.json
 Thumbs.db
 desktop.ini
 ~$*
+*.tmp
