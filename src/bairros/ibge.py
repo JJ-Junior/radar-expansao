@@ -54,6 +54,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+import zipfile
 from typing import Any
 
 import pandas as pd
@@ -217,6 +218,8 @@ def _ler_cnefe(caminho: str) -> pd.DataFrame:
 
 def carregar(cod: str, p: dict[str, str], meta: dict[str, Any]) -> tuple[
     pd.DataFrame, pd.DataFrame, dict[str, Any], dict[str, float], dict[str, Any]]:
+    """Setores (Censo 2022) e enderecos (CNEFE) do municipio, com conferencias."""
+    conf = {}
     bas = _ler_zip_csv(C.arquivo_agregado(p, "basico"), "CD_MUN", cod)
     bas = bas[bas["CD_MUN"] == cod]
     st = pd.DataFrame({

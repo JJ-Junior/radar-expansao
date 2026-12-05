@@ -73,6 +73,15 @@ from src.bairros import config as C  # noqa: E402
 WEBDAV = "https://arquivos.receitafederal.gov.br/public.php/webdav/Dados/Cadastros/CNPJ/" + C.CNPJ_MES + "/"
 
 
+def log(msg):
+    print(time.strftime("%Y-%m-%d %H:%M:%S ") + msg, flush=True)
+
+
+def norm(t):
+    t = unicodedata.normalize("NFKD", str(t)).encode("ascii", "ignore").decode().upper()
+    return re.sub(r"\s+", " ", re.sub(r"[^A-Z0-9]", " ", t)).strip()
+
+
 def cabecalho_auth():
     """Monta a autenticacao somente quando o segredo foi configurado."""
     if not C.CNPJ_COMPARTILHAMENTO:
