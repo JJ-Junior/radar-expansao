@@ -1,0 +1,11 @@
+# Configuracao do ruff (lint). Estilo da casa: bloco CONFIG antes dos imports
+# (E402) e cabecalhos ASCII longos (E501) sao intencionais -> ignorados.
+line-length = 100
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W"]
+ignore = ["E402", "E501"]
+
+[lint.per-file-ignores]
+"tests/*" = ["F811"]
