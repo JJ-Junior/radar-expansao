@@ -48,12 +48,14 @@ import argparse
 import logging
 from pathlib import Path
 
+from psycopg2.extensions import connection
+
 from src.ingestao.comum import conectar, configurar_log
 
-log = logging.getLogger("radar.estrutura")
+log = logging.getLogger("radar.transformacao")
 
 
-def executar_arquivo(conn, arquivo: Path) -> None:
+def executar_arquivo(conn: connection, arquivo: Path) -> None:
     """Executa um arquivo .sql numa transacao propria."""
     sql = arquivo.read_text(encoding="utf-8")
     with conn:  # commit no fim; rollback se der erro
