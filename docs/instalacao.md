@@ -186,14 +186,15 @@ docker exec -i supabase-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
 O script é idempotente. **Rode de novo depois de criar as tabelas da gold**, para aplicar o RLS nelas.
 ⏳ validar após a instalação: permissões do usuário `postgres` para criar papéis na versão escolhida.
 
-Token do dashboard (papel `web_leitor`, validade de 1 ano):
+Token do dashboard (papel `web_leitor`, validade padrão de 30 dias; o script aceita no máximo 365):
 
 ```bash
 export JWT_SECRET='<o mesmo valor do .env>'
-bash <caminho-do-repositorio>/infra/supabase/gerar_jwt.sh web_leitor 365
+bash <caminho-do-repositorio>/infra/supabase/gerar_jwt.sh web_leitor 30
 ```
 
 Esse token vai em `SUPABASE_CHAVE_LEITURA` nos *Secrets* do Streamlit (modelo em `.streamlit/secrets.toml.example`).
+Rotacione-o antes do vencimento ou imediatamente após qualquer suspeita de exposição.
 
 Teste de permissão (deve listar dados da gold com o token do `web_leitor` e ser recusado com a `ANON_KEY`):
 
@@ -271,8 +272,9 @@ docker compose build && docker compose up -d
   o commit do código e o fim da saída dos scripts. Códigos HTTP: **200** sucesso, **409** ocupado ou trava, **500** erro,
   **401** token ausente ou errado. O n8n marca erro em qualquer código diferente de 2xx.
 - **Trava:** um job por vez no container (o segundo recebe 409 na hora). Além disso vale a trava de carga do banco
-  (`bronze.trava_carga`), a mesma do cenário B. A carga incremental pega essa trava sozinha, e a transformação do
-  cenário A roda com ela pega de novo. Já `/rodar/transformar` só roda se a trava estiver com `em_uso_por = 'n8n'`.
+  (`bronze.trava_carga`), a mesma do cenário B. No cenário A, o disparador adquire a trava antes da ingestão e mantém
+  `RADAR_TRAVA_EXTERNA=1` durante ingestão e transformação. Já `/rodar/transformar` só roda se a trava estiver com
+  `em_uso_por = 'n8n'`.
 - **Logs:** um arquivo por execução em `logs/` (guarda as 60 últimas), mais o resumo em `docker logs radar-etl`.
 - **Atualizar o código:** `git -C repo pull --ff-only`. Rebuild só quando mudar o `Dockerfile`, o `requirements.txt` ou o
   `disparador.py`.
@@ -336,13 +338,15 @@ Com o túnel aberto: Postgres em `localhost:5432` (o `.env` do projeto já apont
 ### 5.2 Publicar só a API de leitura (para o Streamlit Cloud)
 
 O Streamlit Cloud precisa alcançar a API REST sem túnel SSH. Publique **apenas** o caminho `/rest/v1/` do gateway, por um
-proxy reverso ou um túnel de saída (sem abrir portas no roteador), e mantenha o resto fechado:
+proxy reverso ou um túnel de saída (sem abrir portas no roteador), e mantenha o resto fechado. Use
+[`infra/api/nginx.conf.example`](../infra/api/nginx.conf.example) como política mínima:
 
 1. `https://<api.seu-dominio>` → `http://supabase-kong:8000`, aceitando só caminhos que começam com `/rest/v1/`
    (qualquer outro caminho devolve 404).
 2. O dashboard envia `apikey: <ANON_KEY>` e `Authorization: Bearer <token-web_leitor>`; com a seção 3 aplicada, a chave anônima
    sozinha recebe 401 e o token de leitura não consegue escrever (403).
-3. Configure um **limite de requisições** (rate limit) no endereço da API.
+3. A leitura fica limitada a 10 requisições por segundo por IP, com burst de 20. A RPC `pedir_bairros` fica limitada a
+   1 requisição por segundo por IP, com burst de 5. Respostas excedentes retornam HTTP 429.
 4. **Studio e n8n não são publicados**: a administração continua pelo túnel SSH da seção 5.1.
 5. Opcional: uma camada extra de controle de acesso na frente da API (por exemplo, um token de serviço exigido pelo proxy).
    O projeto não usa; se usar, os cabeçalhos extras vão só nos *Secrets* do Streamlit.
