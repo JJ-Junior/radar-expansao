@@ -34,7 +34,8 @@ REVOKE ALL ON gold.vw_testes_qualidade, gold.vw_rastreio_exemplo FROM PUBLIC, we
 REVOKE EXECUTE ON FUNCTION gold.atualizar(integer) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION gold.sinal_juros(numeric, numeric), gold.sinal_inflacao(numeric, boolean, numeric),
                            gold.sinal_cambio(numeric, boolean, numeric), gold.pontos_sinal(text),
-                           gold.recomendacao(integer)
+                           gold.recomendacao(integer),
+                           gold.direcao_var(numeric, numeric, numeric), gold.persistencia(text, date, boolean)
    FROM PUBLIC;
 
 -- Avisa a API REST para recarregar o cache de schema (sem efeito onde ela nao existe)
