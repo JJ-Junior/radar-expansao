@@ -51,6 +51,8 @@ import os
 import sys
 import time
 
+from typing import Any
+
 import pandas as pd
 
 if __package__ in (None, ""):
@@ -59,11 +61,11 @@ from src.bairros import academias, ibge, indicadores  # noqa: E402
 from src.bairros import config as C  # noqa: E402
 
 
-def log(msg):
+def log(msg: str) -> None:
     print(time.strftime("%H:%M:%S ") + msg, flush=True)
 
 
-def memoria_pico_mb():
+def memoria_pico_mb() -> int:
     try:
         import resource  # Linux (container)
         return round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
@@ -85,7 +87,7 @@ def memoria_pico_mb():
         return round(pmc.PeakWorkingSetSize / 1e6)
 
 
-def academias_do_municipio(cod, conn):
+def academias_do_municipio(cod: str, conn: Any) -> tuple[pd.DataFrame, bool, Any]:
     """(DataFrame, base_carregada, data_base). Le do banco ou, sem banco, do CSV nacional."""
     if conn is not None:
         with conn.cursor() as cur:
@@ -105,7 +107,7 @@ def academias_do_municipio(cod, conn):
     return df, True, data
 
 
-def _limpar(v):
+def _limpar(v: Any) -> Any:
     if v is None:
         return None
     try:
@@ -116,7 +118,8 @@ def _limpar(v):
     return v.item() if hasattr(v, "item") else v
 
 
-def gravar(conn, cod, ranking, setores, pts, resumo):
+def gravar(conn: Any, cod: str, ranking: pd.DataFrame, setores: pd.DataFrame,
+           pts: pd.DataFrame, resumo: dict[str, Any]) -> None:
     from psycopg2.extras import execute_values
     cod = int(cod)
 
@@ -140,72 +143,76 @@ def gravar(conn, cod, ranking, setores, pts, resumo):
                     [json.dumps(resumo[c], ensure_ascii=False) if isinstance(resumo[c], dict) else resumo[c] for c in cols])
 
 
-def processar(cod, sem_banco=False):
+def processar(cod: str, sem_banco: bool = False) -> tuple[pd.DataFrame, dict[str, Any], dict[str, float | int]]:
     t0 = time.time()
     p = C.pastas(cod)
     conn = None
     if not sem_banco:
         from src.ingestao.comum import conectar
         conn = conectar()
-    log(f"{cod}: baixando/conferindo arquivos do IBGE")
-    meta = ibge.baixar(cod, p)
-    t_baixar = time.time()
-    log(f"{cod} {meta['nome']}/{meta['uf']}: carregando setores e CNEFE (memoria {memoria_pico_mb()} MB)")
-    st, end, geo, renda_bairro, conf = ibge.carregar(cod, p, meta)
-    if conf["pop_setores"] != conf["pop_oficial"]:
-        raise RuntimeError(f"populacao dos setores ({conf['pop_setores']}) difere da oficial ({conf['pop_oficial']})")
-    t_carga = time.time()
-    ac, base_ok, data_base = academias_do_municipio(cod, conn)
-    if base_ok:
-        log(f"{cod}: memoria {memoria_pico_mb()} MB; geocodificando {int(ac['academia_principal'].astype(str).isin(['1', 'True', 'true', 't']).sum())} academias")
-        pts, est = academias.geocodificar(cod, p, ac, end, geo)
-    else:
-        log(f"{cod}: base de academias ausente; concorrencia pendente")
-        pts = pd.DataFrame(columns=["cnpj", "lat", "lon", "nivel_geocod", "cd_setor", "localidade"])
-        est = {"academias_base": None, "academias_geocodificadas": None, "niveis_geocod": None, "consultas_api_cep": 0}
-    t_geo = time.time()
-    log(f"{cod}: calculando indicadores (memoria {memoria_pico_mb()} MB)")
-    ranking, setores, res = indicadores.calcular(cod, st, end, geo, renda_bairro, pts, base_ok, meta["nome"])
-    del end
-    log(f"{cod}: gravando (memoria {memoria_pico_mb()} MB)")
-    t_ind = time.time()
-    resumo = {"cod_municipio": int(cod), "municipio_nome": meta["nome"], "uf_sigla": meta["uf"],
-              "duracao_s": round(time.time() - t0, 1), "pop_oficial": conf["pop_oficial"],
-              "pop_setores": res["pop_setores"], "pop_rateada": res["pop_rateada"], "concorrencia": res["concorrencia"],
-              "data_base_cnpj": data_base, **est,
-              **{k: res[k] for k in ["centro_lat", "centro_lon", "centro_origem", "bairros_ibge", "bairros_ibge_ranking",
-                                     "bairros_populares", "bairros_populares_ranking", "pesos",
-                                     "escala_padrao", "escala_ibge_tipo", "aviso_escala"]},
-              "parametros": {**res["parametros"], "versao": VERSAO}}
-    ranking = ranking.assign(posicao=ranking["posicao"].astype("Int64"), setores=ranking["setores"].astype("Int64"),
-                             acad_unidade=ranking["acad_unidade"].astype("Int64"),
-                             acad_raio=ranking["acad_raio"].astype("Int64"), pop_raio=ranking["pop_raio"].astype("Int64"))
-    setores = setores.assign(populacao=setores["populacao"].astype("Int64"), pop_20_59=setores["pop_20_59"].round().astype("Int64"))
-    for c in ["populacao", "pop_20_59", "dom_ocupados", "area_km2", "renda_media_resp", "densidade_hab_km2",
-              "massa_renda_km2", "acad_raio_10k", "dist_centro_km", "nota_mercado", "nota_renda", "nota_espaco",
-              "nota_densidade", "nota_final"]:
-        ranking[c] = ranking[c].astype(float).round(4 if c in ("area_km2", "acad_raio_10k", "dist_centro_km") else
-                                                    1 if c.startswith("nota") or c in ("populacao", "pop_20_59", "dom_ocupados") else 2)
-    if sem_banco:
-        saida = os.path.join(p["cache"], "saida")
-        os.makedirs(saida, exist_ok=True)
-        ranking.to_csv(os.path.join(saida, "ranking.csv"), index=False, sep=";")
-        setores.drop(columns="geojson").to_csv(os.path.join(saida, "setor.csv"), index=False, sep=";")
-        pts.to_csv(os.path.join(saida, "academia_ponto.csv"), index=False, sep=";")
-        json.dump(resumo, open(os.path.join(saida, "resumo.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-    else:
-        gravar(conn, cod, ranking, setores, pts, resumo)
-        conn.close()
-    t_fim = time.time()
-    tempos = {"ibge_s": round(t_baixar - t0, 1), "carga_s": round(t_carga - t_baixar, 1), "geocod_s": round(t_geo - t_carga, 1),
-              "indicadores_s": round(t_ind - t_geo, 1), "gravar_s": round(t_fim - t_ind, 1), "total_s": round(t_fim - t0, 1),
-              "memoria_pico_mb": memoria_pico_mb()}
-    log(f"{cod}: pronto | pop {res['pop_setores']} (rateada {res['pop_rateada']}) | concorrencia {res['concorrencia']} | {tempos}")
-    for esc in ["ibge", "popular"]:
-        top = ranking[(ranking["escala"] == esc) & ranking["elegivel"]].sort_values("posicao").head(3)
-        if len(top):
-            log(f"  top 3 {esc}: " + "; ".join(f"{n} ({v:.1f})" for n, v in zip(top["unidade_nome"], top["nota_final"])))
-    return ranking, resumo, tempos
+    try:
+        log(f"{cod}: baixando/conferindo arquivos do IBGE")
+        meta = ibge.baixar(cod, p)
+        t_baixar = time.time()
+        log(f"{cod} {meta['nome']}/{meta['uf']}: carregando setores e CNEFE (memoria {memoria_pico_mb()} MB)")
+        st, end, geo, renda_bairro, conf = ibge.carregar(cod, p, meta)
+        if conf["pop_setores"] != conf["pop_oficial"]:
+            raise RuntimeError(f"populacao dos setores ({conf['pop_setores']}) difere da oficial ({conf['pop_oficial']})")
+        t_carga = time.time()
+        ac, base_ok, data_base = academias_do_municipio(cod, conn)
+        if base_ok:
+            log(f"{cod}: memoria {memoria_pico_mb()} MB; geocodificando {int(ac['academia_principal'].astype(str).isin(['1', 'True', 'true', 't']).sum())} academias")
+            pts, est = academias.geocodificar(cod, p, ac, end, geo)
+        else:
+            log(f"{cod}: base de academias ausente; concorrencia pendente")
+            pts = pd.DataFrame(columns=["cnpj", "lat", "lon", "nivel_geocod", "cd_setor", "localidade"])
+            est = {"academias_base": None, "academias_geocodificadas": None, "niveis_geocod": None, "consultas_api_cep": 0}
+        t_geo = time.time()
+        log(f"{cod}: calculando indicadores (memoria {memoria_pico_mb()} MB)")
+        ranking, setores, res = indicadores.calcular(cod, st, end, geo, renda_bairro, pts, base_ok, meta["nome"])
+        del end
+        log(f"{cod}: gravando (memoria {memoria_pico_mb()} MB)")
+        t_ind = time.time()
+        resumo = {"cod_municipio": int(cod), "municipio_nome": meta["nome"], "uf_sigla": meta["uf"],
+                  "duracao_s": round(time.time() - t0, 1), "pop_oficial": conf["pop_oficial"],
+                  "pop_setores": res["pop_setores"], "pop_rateada": res["pop_rateada"], "concorrencia": res["concorrencia"],
+                  "data_base_cnpj": data_base, **est,
+                  **{k: res[k] for k in ["centro_lat", "centro_lon", "centro_origem", "bairros_ibge", "bairros_ibge_ranking",
+                                         "bairros_populares", "bairros_populares_ranking", "pesos",
+                                         "escala_padrao", "escala_ibge_tipo", "aviso_escala"]},
+                  "parametros": {**res["parametros"], "versao": VERSAO}}
+        ranking = ranking.assign(posicao=ranking["posicao"].astype("Int64"), setores=ranking["setores"].astype("Int64"),
+                                 acad_unidade=ranking["acad_unidade"].astype("Int64"),
+                                 acad_raio=ranking["acad_raio"].astype("Int64"), pop_raio=ranking["pop_raio"].astype("Int64"))
+        setores = setores.assign(populacao=setores["populacao"].astype("Int64"), pop_20_59=setores["pop_20_59"].round().astype("Int64"))
+        for c in ["populacao", "pop_20_59", "dom_ocupados", "area_km2", "renda_media_resp", "densidade_hab_km2",
+                  "massa_renda_km2", "acad_raio_10k", "dist_centro_km", "nota_mercado", "nota_renda", "nota_espaco",
+                  "nota_densidade", "nota_final"]:
+            ranking[c] = ranking[c].astype(float).round(4 if c in ("area_km2", "acad_raio_10k", "dist_centro_km") else
+                                                        1 if c.startswith("nota") or c in ("populacao", "pop_20_59", "dom_ocupados") else 2)
+        if sem_banco:
+            saida = os.path.join(p["cache"], "saida")
+            os.makedirs(saida, exist_ok=True)
+            ranking.to_csv(os.path.join(saida, "ranking.csv"), index=False, sep=";")
+            setores.drop(columns="geojson").to_csv(os.path.join(saida, "setor.csv"), index=False, sep=";")
+            pts.to_csv(os.path.join(saida, "academia_ponto.csv"), index=False, sep=";")
+            with open(os.path.join(saida, "resumo.json"), "w", encoding="utf-8") as arquivo:
+                json.dump(resumo, arquivo, ensure_ascii=False, indent=2)
+        else:
+            gravar(conn, cod, ranking, setores, pts, resumo)
+        t_fim = time.time()
+        tempos = {"ibge_s": round(t_baixar - t0, 1), "carga_s": round(t_carga - t_baixar, 1), "geocod_s": round(t_geo - t_carga, 1),
+                  "indicadores_s": round(t_ind - t_geo, 1), "gravar_s": round(t_fim - t_ind, 1), "total_s": round(t_fim - t0, 1),
+                  "memoria_pico_mb": memoria_pico_mb()}
+        log(f"{cod}: pronto | pop {res['pop_setores']} (rateada {res['pop_rateada']}) | concorrencia {res['concorrencia']} | {tempos}")
+        for esc in ["ibge", "popular"]:
+            top = ranking[(ranking["escala"] == esc) & ranking["elegivel"]].sort_values("posicao").head(3)
+            if len(top):
+                log(f"  top 3 {esc}: " + "; ".join(f"{n} ({v:.1f})" for n, v in zip(top["unidade_nome"], top["nota_final"])))
+        return ranking, resumo, tempos
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 def main():
