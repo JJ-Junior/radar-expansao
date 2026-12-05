@@ -201,7 +201,7 @@ def gravar_tabela(nome: str, df: pd.DataFrame, gerado_em: str) -> int:
                                                force_ascii=False))
     conteudo = {"tabela": f"{SCHEMA_GOLD}.{nome}", "gerado_em": gerado_em, "colunas": dividido["columns"]}
     # uma linha por registro: arquivo compacto e diff do git legivel
-    corpo = ",\n".join(json.dumps(l, ensure_ascii=False, separators=(",", ":")) for l in dividido["data"])
+    corpo = ",\n".join(json.dumps(ln, ensure_ascii=False, separators=(",", ":")) for ln in dividido["data"])
     texto = json.dumps(conteudo, ensure_ascii=False)[:-1] + ',"linhas":[\n' + corpo + "\n]}\n"
     caminho = PASTA_SAIDA / f"{nome}.json"
     caminho.write_text(texto, encoding="utf-8")
