@@ -11,8 +11,8 @@
         -320
       ],
       "parameters": {
-        "content": "## Radar · Cenário B · grava resposta\nSub-workflow chamado pelo **Radar · Cenário B**, uma vez por chamada de API: GET com 3 tentativas → valida o JSON → `INSERT` do payload inteiro em `bronze.api_resposta` (`origem_carga = 'n8n'`, `ON CONFLICT DO NOTHING`: a mesma resposta não entra duas vezes). Devolve só um resumo pequeno (nova / já existia / nada novo / erro). Execuções bem-sucedidas não são salvas, para não guardar o JSON.",
-        "height": 200,
+        "content": "## Radar · Cenário B · grava resposta\nSub-workflow chamado pelo **Radar · Cenário B**, uma vez por chamada de API: GET com 3 tentativas → valida o JSON → `INSERT` do payload inteiro em `bronze.api_resposta` (`origem_carga = 'n8n'`, `ON CONFLICT DO NOTHING`: a mesma resposta não entra duas vezes). Devolve só um resumo pequeno (nova / já existia / nada novo / erro). Execuções bem-sucedidas não são salvas, para não guardar o JSON.\n\n**v0.15 (lease):** antes de cada chamada, o nó *Renova a trava (lease)* atualiza `desde` da trava do n8n (heartbeat por chamada): uma carga inicial longa não perde a trava para a agenda; a expiração de 2 h sem renovação passa a significar processo morto. Falha ao renovar não derruba a chamada.",
+        "height": 300,
         "width": 560,
         "color": 7
       }
@@ -132,9 +132,9 @@
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO bronze.api_resposta\n       (origem_carga, fonte, recurso, endpoint, parametros, url, lote,\n        modificacao_fonte, http_status, payload, execucao_id)\nVALUES ('n8n', $1, $2, $3, $4::jsonb, $5, $6, $7::date, $8, $9::jsonb, $10)\nON CONFLICT ON CONSTRAINT uq_api_resposta DO NOTHING\nRETURNING resposta_id;",
+        "query": "INSERT INTO bronze.api_resposta\n       (origem_carga, fonte, recurso, endpoint, parametros, url, lote,\n        modificacao_fonte, http_status, payload, payload_original, execucao_id)\nVALUES ('n8n', $1, $2, $3, $4::jsonb, $5, $6, $7::date, $8, $9::jsonb, $10, $11)\nON CONFLICT ON CONSTRAINT uq_api_resposta DO NOTHING\nRETURNING resposta_id;",
         "options": {
-          "queryReplacement": "={{ (() => { const c = $('Recebe a chamada').first().json; return [ c.fonte, c.recurso, c.endpoint, JSON.stringify(c.parametros), c.url, c.lote, c.modificacao, $json.http_status, JSON.stringify($json.payload), c.execucao_id ]; })() }}"
+          "queryReplacement": "={{ (() => { const c = $('Recebe a chamada').first().json; const original = JSON.stringify($json.payload); return [ c.fonte, c.recurso, c.endpoint, JSON.stringify(c.parametros), c.url, c.lote, c.modificacao, $json.http_status, JSON.stringify($json.payload), original, c.execucao_id ]; })() }}"
         }
       },
       "credentials": {
@@ -182,12 +182,40 @@
       "parameters": {
         "jsCode": "// HTTP com erro depois das 3 tentativas, ou INSERT com erro.\nconst c = $('Recebe a chamada').first().json;\nconst e = $json.error ?? $json;\nconst texto = typeof e === 'string' ? e : (e.message ?? JSON.stringify(e));\n// BCB: 404 = \"nada novo\" (nao e erro)\nif (c.fonte === 'BCB' && /404/.test(texto)) {\n  return [{ json: { execucao_id: c.execucao_id, recurso: c.recurso, lote: c.lote, resultado: 'nada_novo' } }];\n}\nreturn [{ json: { execucao_id: c.execucao_id, recurso: c.recurso, lote: c.lote,\n                  resultado: 'erro', mensagem: String(texto).slice(0, 300) } }];\n"
       }
+    },
+    {
+      "id": "043d91bf-a605-4dcc-9da1-edc85896a8cd",
+      "name": "Renova a trava (lease)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "position": [
+        20,
+        220
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE bronze.trava_carga SET desde = now()\n WHERE trava_id = 1 AND em_uso_por = 'n8n'\nRETURNING trava_id;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "CREDENCIAL_POSTGRES",
+          "name": "Radar · Postgres etl_radar"
+        }
+      }
     }
   ],
   "connections": {
     "Recebe a chamada": {
       "main": [
         [
+          {
+            "node": "Renova a trava (lease)",
+            "type": "main",
+            "index": 0
+          },
           {
             "node": "GET na API",
             "type": "main",

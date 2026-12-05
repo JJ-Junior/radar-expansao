@@ -1,0 +1,419 @@
+{
+  "name": "Radar · Cenário A · diário",
+  "nodes": [
+    {
+      "id": "55c1ff1a-bdb5-4bf0-b01c-09bfc9ce08c4",
+      "name": "Nota · diário",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -260,
+        -260
+      ],
+      "parameters": {
+        "content": "## Radar · Cenário A · diário\nJob **diário leve** (v0.15): só a fonte **BCB** (Selic 432, dólar 10813 e a mensal 433, janela ~35 dias) + transformação silver → gold, para a janela de 30 dias do semáforo não congelar entre as cargas semanais do IBGE.\n\n1. Todos os dias às 05:00 (America/Sao_Paulo)\n2. `GET /saude` do container (livre/ocupado)\n3. `POST /rodar/cenario-a-diario` com a credencial **Radar · X-Radar-Token** (síncrono, timeout 10 min; job curto ~1 min)\n4. 200 = sucesso · 409 = trava/ocupado (registrado, sem erro) · resto = registrado em `bronze.execucao` e a execução falha\n\nError workflow: **Radar · Cenário A · erro** (notifica e registra; não mexe na trava, que é do container).",
+        "height": 300,
+        "width": 560,
+        "color": 7
+      }
+    },
+    {
+      "id": "c70fa80e-9b97-46bf-83e1-5edbf04a4bd1",
+      "name": "Todos os dias 05:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -200,
+        100
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 5,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ea008a43-ffa6-4860-8559-8774e0fd46a5",
+      "name": "radar-etl livre?",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "position": [
+        20,
+        100
+      ],
+      "parameters": {
+        "url": "http://radar-etl:9000/saude",
+        "options": {
+          "timeout": 10000
+        }
+      }
+    },
+    {
+      "id": "84188f31-c8c3-43f7-8a70-758daae38385",
+      "name": "Livre?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1b0ca8d7-dc9e-541f-95fd-f066a23bf698",
+              "leftValue": "={{ $json.status }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "livre"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "2c6b28da-140c-4ada-afe9-4d71a25fb8fd",
+      "name": "Dispara job diário",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueErrorOutput",
+      "position": [
+        460,
+        -100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://radar-etl:9000/rodar/cenario-a-diario",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 600000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CREDENCIAL_TOKEN",
+          "name": "Radar · X-Radar-Token"
+        }
+      }
+    },
+    {
+      "id": "a02b6074-762c-4dde-a240-c22e65486b50",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        680,
+        -100
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "02a2bc36-36df-55f1-890b-44d0ccfe14f6",
+                    "leftValue": "={{ $json.statusCode }}",
+                    "rightValue": 200,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "200 sucesso"
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "outro código"
+        }
+      }
+    },
+    {
+      "id": "862c4bbe-aa5d-4167-aee4-9e4c131d77a9",
+      "name": "Resumo do sucesso",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        -200
+      ],
+      "parameters": {
+        "jsCode": "const r = $json.body ?? {};\nreturn [{ json: {\n  status: r.status,\n  resultado_carga: r.resultado_carga,\n  recursos: (r.bronze ?? []).length,\n  respostas_novas: (r.bronze ?? []).reduce((s, b) => s + (b.respostas_novas ?? 0), 0),\n  etapas: (r.etapas ?? []).map(e => `${e.comando}: saida ${e.codigo_saida} em ${e.duracao_s} s`),\n  duracao_s: r.duracao_s,\n  commit: r.commit,\n  log: r.log,\n} }];\n"
+      }
+    },
+    {
+      "id": "41eddb5d-1365-4f4d-b1dc-3d2e0aa34516",
+      "name": "Monta o registro",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        140
+      ],
+      "parameters": {
+        "jsCode": "// Normaliza as tres saidas que nao sao sucesso (radar-etl fora, ocupado, HTTP != 200)\n// para uma linha de bronze.execucao. O status do container nunca e inventado:\n// vem do JSON de resposta do disparador.\nconst j = $json;\nlet status = 'erro';\nlet mensagem;\nif (j.error) {\n  mensagem = `n8n: radar-etl inalcancavel ou sem resposta (${j.error.message ?? j.error})`;\n} else if (j.statusCode === undefined && j.status === 'ocupado') {\n  status = 'ignorada_trava';\n  mensagem = 'n8n: radar-etl ocupado com outro job (/saude); disparo nao feito';\n} else {\n  const corpo = typeof j.body === 'string' ? (() => { try { return JSON.parse(j.body); } catch { return { motivo: j.body }; } })() : (j.body ?? {});\n  if (j.statusCode === 409) status = 'ignorada_trava';\n  mensagem = `n8n: HTTP ${j.statusCode} ${corpo.status ?? ''}: ${corpo.motivo ?? ''}`.trim();\n}\nreturn [{ json: { status, mensagem: mensagem.slice(0, 1000), http: j.statusCode ?? null } }];\n"
+      }
+    },
+    {
+      "id": "4f0c902e-29d0-4888-a925-7190411e997f",
+      "name": "Registra em bronze.execucao",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1120,
+        140
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO bronze.execucao\n       (rodada_id, origem_carga, disparado_por, modo, recurso, finalizado_em, status, mensagem)\nVALUES (gen_random_uuid(), 'python', 'agenda_n8n', 'incremental', 'rodada', now(), $1, $2)\nRETURNING execucao_id, status, mensagem;",
+        "options": {
+          "queryReplacement": "={{ [ $json.status, $json.mensagem ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "CREDENCIAL_POSTGRES",
+          "name": "Radar · Postgres etl_radar"
+        }
+      }
+    },
+    {
+      "id": "01408a2d-45c3-4aaf-8232-c675d7b8fec1",
+      "name": "Só trava/ocupado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1340,
+        140
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a761141a-310d-541b-945f-bb81d9b05ded",
+              "leftValue": "={{ $json.status }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "ignorada_trava"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "6cf725a1-11cb-4b82-8898-1d2035a4059f",
+      "name": "Fim: não rodou (409)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        40
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "b9240908-209b-412a-9d33-21ee80b8608b",
+      "name": "Falha do job diário",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        240
+      ],
+      "parameters": {
+        "errorMessage": "={{ 'Job diário falhou: ' + $json.mensagem }}"
+      }
+    }
+  ],
+  "connections": {
+    "Todos os dias 05:00": {
+      "main": [
+        [
+          {
+            "node": "radar-etl livre?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "radar-etl livre?": {
+      "main": [
+        [
+          {
+            "node": "Livre?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Monta o registro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Livre?": {
+      "main": [
+        [
+          {
+            "node": "Dispara job diário",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Monta o registro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dispara job diário": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Monta o registro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resultado": {
+      "main": [
+        [
+          {
+            "node": "Resumo do sucesso",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Monta o registro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Monta o registro": {
+      "main": [
+        [
+          {
+            "node": "Registra em bronze.execucao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registra em bronze.execucao": {
+      "main": [
+        [
+          {
+            "node": "Só trava/ocupado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Só trava/ocupado?": {
+      "main": [
+        [
+          {
+            "node": "Fim: não rodou (409)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Falha do job diário",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveExecutionProgress": false,
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "timezone": "America/Sao_Paulo",
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
