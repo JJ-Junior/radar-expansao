@@ -97,8 +97,10 @@ def baixar_janela(ex: Execucao, codigo: str, inicio: date, fim: date | None) -> 
         params = {"formato": "json", "dataInicial": br(inicio)}
         if fim_tentado is not None:
             params["dataFinal"] = br(fim_tentado)
+        texto: list[str] = []
         status, dados, url = buscar_json(BASE_URL.format(codigo=codigo), params,
-                                         TIMEOUT_SEGUNDOS, aceitar_sem_conteudo=True)
+                                         TIMEOUT_SEGUNDOS, aceitar_sem_conteudo=True,
+                                         capturar_texto=texto)
         ex.chamadas_ok += 1
         if status != 304:
             break
@@ -109,7 +111,8 @@ def baixar_janela(ex: Execucao, codigo: str, inicio: date, fim: date | None) -> 
     if status == 404 or not dados:
         log.info("  [%s] %s: nada novo", ex.recurso, lote)
         return
-    nova = ex.gravar("BCB", endpoint, {"serie": codigo, **params}, url, lote, status, dados)
+    nova = ex.gravar("BCB", endpoint, {"serie": codigo, **params}, url, lote, status, dados,
+                     payload_original=texto[0] if texto else None)
     log.info("  [%s] %s: %d registros, %s", ex.recurso, lote, len(dados),
              "gravado" if nova else "ja existia")
 

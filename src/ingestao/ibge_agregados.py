@@ -148,7 +148,9 @@ def carregar_agregado(conn, rodada_id: str, modo: str, disparado_por: str,
             for nome_lote, caminho, params, variaveis in montar_chamadas(
                     agregado, cfg, lote, info["periodos"]):
                 try:
-                    status, dados, url = buscar_json(BASE_API + caminho, params, timeout)
+                    texto: list[str] = []
+                    status, dados, url = buscar_json(BASE_API + caminho, params, timeout,
+                                                     capturar_texto=texto)
                 except Exception as erro:  # um lote com erro nao impede os demais
                     log.error("  [%s] lote %s: %s", recurso, nome_lote, erro)
                     ex.chamadas_erro += 1
@@ -158,7 +160,7 @@ def carregar_agregado(conn, rodada_id: str, modo: str, disparado_por: str,
                 parametros = {"agregado": agregado, "periodos": info["periodos"],
                               "variaveis": variaveis, **params}
                 nova = ex.gravar("IBGE", caminho, parametros, url, nome_lote, status, dados,
-                                 info["modificacao"])
+                                 info["modificacao"], texto[0] if texto else None)
                 log.info("  [%s] lote %s: %s", recurso, nome_lote, "gravado" if nova else "ja existia")
     if ex.lotes_com_erro:
         raise RuntimeError(f"lotes com erro: {', '.join(ex.lotes_com_erro)}")

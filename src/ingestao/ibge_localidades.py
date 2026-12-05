@@ -68,9 +68,12 @@ def carregar(conn, rodada_id: str, modo: str, disparado_por: str) -> None:
     for recurso, endpoint, parametros in RECURSOS:
         try:
             with Execucao(conn, rodada_id, recurso, modo, disparado_por) as ex:
-                status, dados, url = buscar_json(BASE_URL + endpoint, parametros, TIMEOUT_SEGUNDOS)
+                texto = []
+                status, dados, url = buscar_json(BASE_URL + endpoint, parametros, TIMEOUT_SEGUNDOS,
+                                                 capturar_texto=texto)
                 ex.chamadas_ok += 1
-                ex.gravar("IBGE", endpoint, parametros, url, LOTE, status, dados)
+                ex.gravar("IBGE", endpoint, parametros, url, LOTE, status, dados,
+                          payload_original=texto[0] if texto else None)
         except Exception as erro:  # registrado em bronze.execucao; segue para o proximo recurso
             log.error("[%s] erro: %s", recurso, erro)
             falhas.append(recurso)
