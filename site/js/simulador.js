@@ -5,7 +5,7 @@
 // Com a malha municipal do IBGE (dados/malha/municipios/<UF>.topo.json, só as UFs que o mapa mostra), cada município
 // vira um polígono pintado pela nota; sem ela (ou enquanto carrega) ficam os pontos nos centroides.
 
-import { compacto, decimal, inteiro, normalizar } from "./formato.js";
+import { compacto, decimal, htmlSeguro, inteiro, normalizar } from "./formato.js";
 import { conteudoDica, esconderDica, mostrarDica } from "./dica.js";
 import { feicoes, objetoDe } from "./geo.js";
 import { comVersao } from "./dados.js";
@@ -369,10 +369,10 @@ export function criarSimulador({ estado, topoUfs, aoSelecionar, menu = null }) {
     const corpo = el("sim-lista").querySelector("tbody");
     const linhasHtml = regiao.ranqueadas.map((i, k) => {
       const m = todas[i];
-      return `<tr data-id="${m.municipio_id}" ${m.municipio_id === centro ? 'class="sim__centro"' : ""}>
+      return `<tr data-id="${htmlSeguro(m.municipio_id)}" ${m.municipio_id === centro ? 'class="sim__centro"' : ""}>
         <td class="num">${k + 1}º</td>
-        <th scope="row"><button type="button" data-id="${m.municipio_id}">${m.municipio_nome}</button> <small>${m.uf_sigla}</small>${m.ranking.recomendado_top5 ? ` <span class="selo selo--recomendada">nº ${m.ranking.ordem_recomendacao}</span>` : ""}</th>
-        <td class="num">${m.ranking.posicao_brasil}º</td>
+        <th scope="row"><button type="button" data-id="${htmlSeguro(m.municipio_id)}">${htmlSeguro(m.municipio_nome)}</button> <small>${htmlSeguro(m.uf_sigla)}</small>${m.ranking.recomendado_top5 ? ` <span class="selo selo--recomendada">nº ${htmlSeguro(m.ranking.ordem_recomendacao)}</span>` : ""}</th>
+        <td class="num">${htmlSeguro(m.ranking.posicao_brasil)}º</td>
         <td class="num"><b>${decimal(m.ranking.nota_final, 1)}</b></td>
         <td class="num">${inteiro(Math.round(distancia[i]))} km</td>
         <td class="num ${lacunaClasse(m.lacuna_academias)}">${lacunaTexto(m.lacuna_academias)}</td>
@@ -382,8 +382,8 @@ export function criarSimulador({ estado, topoUfs, aoSelecionar, menu = null }) {
     if (incluirPequenas.checked) {
       linhasHtml.push(...regiao.pequenas.map((i) => {
         const m = todas[i];
-        return `<tr class="sim__pequena" data-id="${m.municipio_id}"><td class="num">—</td>
-          <th scope="row"><button type="button" data-id="${m.municipio_id}">${m.municipio_nome}</button> <small>${m.uf_sigla} · sem nota</small></th>
+        return `<tr class="sim__pequena" data-id="${htmlSeguro(m.municipio_id)}"><td class="num">—</td>
+          <th scope="row"><button type="button" data-id="${htmlSeguro(m.municipio_id)}">${htmlSeguro(m.municipio_nome)}</button> <small>${htmlSeguro(m.uf_sigla)} · sem nota</small></th>
           <td class="num">—</td><td class="num">—</td><td class="num">${inteiro(Math.round(distancia[i]))} km</td>
           <td class="num ${lacunaClasse(m.lacuna_academias)}">${lacunaTexto(m.lacuna_academias)}</td><td class="num">${compacto(m.populacao_projetada)}</td></tr>`;
       }));
@@ -403,12 +403,12 @@ export function criarSimulador({ estado, topoUfs, aoSelecionar, menu = null }) {
     const popProj = d3.sum(todasNoRaio, (m) => m.populacao_projetada ?? m.populacao ?? 0);
     const recomendadas = ranq.filter((m) => m.ranking.recomendado_top5).map((m) => m.municipio_nome);
     el("sim-resumo").innerHTML = `
-      <p class="sim__frase">${ranq.length ? `<b>${inteiro(ranq.length)}</b> ${ranq.length === 1 ? "cidade do ranking" : "cidades do ranking"} num raio de <b>${raio} km</b> de ${c.municipio_nome} (${c.uf_sigla}). A melhor é <b>${melhor.municipio_nome}</b>, ${melhor.ranking.posicao_brasil}ª no Brasil, nota ${decimal(melhor.ranking.nota_final, 1)}.` : `Nenhuma cidade do ranking num raio de ${raio} km de ${c.municipio_nome} (${c.uf_sigla}).`}
-      ${recomendadas.length ? ` Recomendadas no raio: ${recomendadas.join(", ")}.` : ""}</p>
+      <p class="sim__frase">${ranq.length ? `<b>${inteiro(ranq.length)}</b> ${ranq.length === 1 ? "cidade do ranking" : "cidades do ranking"} num raio de <b>${htmlSeguro(raio)} km</b> de ${htmlSeguro(c.municipio_nome)} (${htmlSeguro(c.uf_sigla)}). A melhor é <b>${htmlSeguro(melhor.municipio_nome)}</b>, ${htmlSeguro(melhor.ranking.posicao_brasil)}ª no Brasil, nota ${decimal(melhor.ranking.nota_final, 1)}.` : `Nenhuma cidade do ranking num raio de ${htmlSeguro(raio)} km de ${htmlSeguro(c.municipio_nome)} (${htmlSeguro(c.uf_sigla)}).`}
+      ${recomendadas.length ? ` Recomendadas no raio: ${recomendadas.map(htmlSeguro).join(", ")}.` : ""}</p>
       <dl class="sim__numeros">
         <div><dt>Municípios no raio</dt><dd>${inteiro(regiao.noRaio.length)}</dd></div>
         <div><dt>População</dt><dd>${compacto(pop)}</dd></div>
-        <div><dt>Projetada ${anoProjecao}*</dt><dd>${compacto(popProj)}</dd></div>
+        <div><dt>Projetada ${htmlSeguro(anoProjecao)}*</dt><dd>${compacto(popProj)}</dd></div>
         <div><dt>Lacuna de academias*</dt><dd>+${inteiro(somaLacuna)}</dd></div>
       </dl>`;
     el("sim-aviso").textContent = `* Estimativas simples, não são previsão garantida. População ${anoProjecao}: população atual × (1 + crescimento anual desde o Censo 2022) até ${anoProjecao}. ` +
@@ -476,7 +476,7 @@ export function criarSimulador({ estado, topoUfs, aoSelecionar, menu = null }) {
 
   // ------------------------------------------------------------ controles
   const opcoes = el("sim-opcoes");
-  opcoes.innerHTML = todas.map((m) => `<option value="${m.municipio_nome} (${m.uf_sigla})"></option>`).join("");
+  opcoes.innerHTML = todas.map((m) => `<option value="${htmlSeguro(m.municipio_nome)} (${htmlSeguro(m.uf_sigla)})"></option>`).join("");
   const porTexto = new Map(todas.map((m) => [normalizar(`${m.municipio_nome} (${m.uf_sigla})`), m.municipio_id]));
   const nomeCentro = () => { const m = estado.porId.get(centro); return `${m.municipio_nome} (${m.uf_sigla})`; };
   campo.addEventListener("change", () => {

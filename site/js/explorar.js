@@ -5,7 +5,7 @@
 // Sem "reduzir movimento": a troca é imediata.
 
 import { REGIOES } from "./indicadores.js";
-import { compacto, decimal, fracaoAoAno, inteiro, normalizar, reais } from "./formato.js";
+import { compacto, decimal, fracaoAoAno, htmlSeguro, inteiro, normalizar, reais } from "./formato.js";
 import { conteudoDica, esconderDica, mostrarDica } from "./dica.js";
 import { feicoes, objetoDe } from "./geo.js";
 
@@ -455,7 +455,7 @@ export function criarExplorar({ estado, topoUfs, aoSelecionar, menu = null }) {
 
   // ------------------------------------------------------------ busca: fixa a etiqueta no ponto
   const opcoes = document.getElementById("explorar-opcoes");
-  opcoes.innerHTML = cidades.map((c) => `<option value="${c.municipio_nome} (${c.uf_sigla})"></option>`).join("");
+  opcoes.innerHTML = cidades.map((c) => `<option value="${htmlSeguro(c.municipio_nome)} (${htmlSeguro(c.uf_sigla)})"></option>`).join("");
   const porTexto = new Map(cidades.map((c, i) => [normalizar(`${c.municipio_nome} (${c.uf_sigla})`), i]));
   busca.addEventListener("change", () => {
     const i = porTexto.get(normalizar(busca.value));
@@ -474,10 +474,10 @@ export function criarExplorar({ estado, topoUfs, aoSelecionar, menu = null }) {
     botaoTabela.textContent = abrir ? "Esconder a tabela" : "Ver como tabela";
     if (abrir && !tabela.dataset.pronta) {
       tabela.querySelector("tbody").innerHTML = cidades.map((c) => `<tr>
-        <td class="num">${c.ranking.posicao_brasil}º</td><th scope="row">${c.municipio_nome} <small>${c.uf_sigla}</small></th>
-        <td>${c.regiao_sigla}</td><td class="num">${decimal(c.ranking.nota_final, 1)}</td><td class="num">${reais(c.renda_dom_per_capita)}</td>
+        <td class="num">${htmlSeguro(c.ranking.posicao_brasil)}º</td><th scope="row">${htmlSeguro(c.municipio_nome)} <small>${htmlSeguro(c.uf_sigla)}</small></th>
+        <td>${htmlSeguro(c.regiao_sigla)}</td><td class="num">${decimal(c.ranking.nota_final, 1)}</td><td class="num">${reais(c.renda_dom_per_capita)}</td>
         <td class="num">${decimal(c.academias_por_10mil_hab, 2)}</td><td class="num">${fracaoAoAno(c.crescimento_pop_aa)}</td>
-        <td>${c.ranking.recomendado_top5 ? `nº ${c.ranking.ordem_recomendacao}` : ""}</td></tr>`).join("");
+        <td>${c.ranking.recomendado_top5 ? `nº ${htmlSeguro(c.ranking.ordem_recomendacao)}` : ""}</td></tr>`).join("");
       tabela.dataset.pronta = "1";
     }
   });

@@ -1,6 +1,6 @@
 // Busca de município (combobox acessível: setas, Enter, Esc).
 
-import { normalizar, ordinal } from "./formato.js";
+import { htmlSeguro, normalizar, ordinal } from "./formato.js";
 
 const MAXIMO = 8;
 
@@ -28,8 +28,8 @@ export function criarBusca({ estado, aoSelecionar }) {
     lista.innerHTML = resultados.map((r, i) => {
       const m = estado.porId.get(r.id);
       const extra = m.ranking ? `${ordinal(m.ranking.posicao_brasil)} no ranking` : "fora do ranking";
-      return `<li role="option" id="busca-op-${i}" data-id="${r.id}" aria-selected="${i === ativo}">
-        <span>${r.nome} <span class="discreto">${r.uf}</span></span><span class="discreto">${extra}</span></li>`;
+      return `<li role="option" id="busca-op-${i}" data-id="${htmlSeguro(r.id)}" aria-selected="${i === ativo}">
+        <span>${htmlSeguro(r.nome)} <span class="discreto">${htmlSeguro(r.uf)}</span></span><span class="discreto">${htmlSeguro(extra)}</span></li>`;
     }).join("") || `<li role="option" aria-disabled="true" class="discreto">Nenhum município encontrado</li>`;
     lista.hidden = false;
     campo.setAttribute("aria-expanded", "true");

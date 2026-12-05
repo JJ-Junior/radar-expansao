@@ -3,7 +3,7 @@
 // Celular: carrossel nativo com "snap", card compacto (6 barras no lugar do radar) e indicador de posição com setas.
 
 import { CRITERIOS, REGIOES, pesoDoCriterio } from "./indicadores.js";
-import { compacto, decimal, normalizar } from "./formato.js";
+import { compacto, decimal, htmlSeguro, normalizar, percentualSeguro } from "./formato.js";
 import { graficoRadar } from "./grafico-radar.js";
 import { conteudoDica, ligarDica } from "./dica.js";
 import { foraDaLista, motivoFora, quantidadeRecomendada, travaDeRenda } from "./recomendacao.js";
@@ -35,39 +35,39 @@ export function criarCards({ estado, aoSelecionar }) {
     const motivo = motivoFora(estado, r) ?? "";
     const curto = motivo.startsWith("poder de compra") ? "Fora da lista · trava de renda"
       : motivo.startsWith("mesma região") ? "Fora da lista · região já escolhida" : "Fora da lista";
-    return `<p class="selo selo--fora" title="${motivo}">${curto}</p>`;
+    return `<p class="selo selo--fora" title="${htmlSeguro(motivo)}">${curto}</p>`;
   }
 
   /** UF · região imediata; quando a imediata tem o nome da cidade, UF · grande região (sem repetir o nome). */
   function onde(c) {
     const imediata = c.regiao_imediata_nome ?? "";
-    if (imediata && normalizar(imediata) !== normalizar(c.municipio_nome)) return `${c.uf_sigla} · ${imediata}`;
-    return `${c.uf_sigla} · ${REGIOES.find((r) => r.sigla === c.regiao_sigla)?.nome ?? ""}`;
+    if (imediata && normalizar(imediata) !== normalizar(c.municipio_nome)) return htmlSeguro(`${c.uf_sigla} · ${imediata}`);
+    return htmlSeguro(`${c.uf_sigla} · ${REGIOES.find((r) => r.sigla === c.regiao_sigla)?.nome ?? ""}`);
   }
 
   const NOME_CURTO = { mercado: "Mercado", poder_compra: "Poder de compra", espaco_competitivo: "Espaço livre", crescimento: "Crescimento", riqueza: "Riqueza", mercado_formal: "Mercado formal" };
   /** No celular, 6 barras curtas no lugar do radar (mesmas notas, leitura mais rápida em tela pequena). */
   const barras = (r) => `<ul class="cartao-cidade__barras" aria-label="Notas dos 6 critérios">${CRITERIOS.map((k) => {
     const v = r[`nota_${k.criterio}`];
-    return `<li><span title="${k.nome}">${NOME_CURTO[k.criterio] ?? k.nome}</span><i style="--v:${v ?? 0}%"></i><b>${decimal(v, 0)}</b></li>`;
+    return `<li><span title="${htmlSeguro(k.nome)}">${htmlSeguro(NOME_CURTO[k.criterio] ?? k.nome)}</span><i style="--v:${percentualSeguro(v)}%"></i><b>${decimal(v, 0)}</b></li>`;
   }).join("")}</ul>
     <a class="cartao-cidade__ajuda" href="#compoe-nota">O que é cada nota?</a>`;
 
   const cartao = (c, rotulo) => `
     <li class="cartao-cidade ${c.ranking.recomendado_top5 ? "cartao-cidade--recomendada" : ""}">
       <div class="cartao-cidade__cabeca">
-        <div class="cartao-cidade__linha"><span class="cartao-cidade__onde">${onde(c)}</span><span class="cartao-cidade__pos" aria-hidden="true">${rotulo}</span></div>
-        <h3 class="cartao-cidade__nome">${c.municipio_nome}</h3>
+        <div class="cartao-cidade__linha"><span class="cartao-cidade__onde">${onde(c)}</span><span class="cartao-cidade__pos" aria-hidden="true">${htmlSeguro(rotulo)}</span></div>
+        <h3 class="cartao-cidade__nome">${htmlSeguro(c.municipio_nome)}</h3>
         ${selo(c.ranking)}
       </div>
-      <div class="cartao-cidade__radar" tabindex="0" data-id="${c.municipio_id}">${graficoRadar(c.ranking, { tamanho: 220 })}</div>
+      <div class="cartao-cidade__radar" tabindex="0" data-id="${htmlSeguro(c.municipio_id)}">${graficoRadar(c.ranking, { tamanho: 220 })}</div>
       ${barras(c.ranking)}
       <dl class="cartao-cidade__numeros">
         <div class="cartao-cidade__nota"><dt>Nota</dt><dd>${decimal(c.ranking.nota_final, 1)}</dd></div>
-        <div><dt>Nº Brasil</dt><dd>${c.ranking.posicao_brasil}º</dd></div>
+        <div><dt>Nº Brasil</dt><dd>${htmlSeguro(c.ranking.posicao_brasil)}º</dd></div>
         <div><dt>Habitantes</dt><dd>${compacto(c.populacao)}</dd></div>
       </dl>
-      <button class="botao botao--fantasma" type="button" data-id="${c.municipio_id}">Abrir ficha</button>
+      <button class="botao botao--fantasma" type="button" data-id="${htmlSeguro(c.municipio_id)}">Abrir ficha</button>
     </li>`;
 
   /** As notas dos 6 critérios no tooltip do radar do card. */
@@ -91,8 +91,8 @@ export function criarCards({ estado, aoSelecionar }) {
     const lista = escolha === RECOMENDADAS ? foraDaLista(estado) : [];
     fora.hidden = !lista.length;
     if (!lista.length) return;
-    fora.innerHTML = `<p class="top-fora__titulo">Por que não ${lista.map(({ r }) => r.municipio_nome).join(" e ")}?</p>
-      <ul>${lista.map(({ r, motivo }) => `<li><button type="button" data-id="${r.municipio_id}"><b>${r.posicao_brasil}º ${r.municipio_nome}</b> <span>${r.uf_sigla}</span></button> — ${motivo}.</li>`).join("")}</ul>
+    fora.innerHTML = `<p class="top-fora__titulo">Por que não ${lista.map(({ r }) => htmlSeguro(r.municipio_nome)).join(" e ")}?</p>
+      <ul>${lista.map(({ r, motivo }) => `<li><button type="button" data-id="${htmlSeguro(r.municipio_id)}"><b>${htmlSeguro(r.posicao_brasil)}º ${htmlSeguro(r.municipio_nome)}</b> <span>${htmlSeguro(r.uf_sigla)}</span></button> — ${htmlSeguro(motivo)}.</li>`).join("")}</ul>
       <p class="discreto">Só entram cidades com nota de poder de compra a partir de ${decimal(travaDeRenda(estado), 0)}, e no máximo uma por região imediata. O ranking completo não muda.</p>`;
   }
 
