@@ -1,0 +1,201 @@
+{
+  "name": "Radar · Cenário A · erro",
+  "nodes": [
+    {
+      "id": "89c73d10-08da-488b-b9ee-f47325e93cba",
+      "name": "Nota · erro A",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        -280
+      ],
+      "parameters": {
+        "content": "## Radar · Cenário A · erro\n*Error workflow* do **Radar · Cenário A** e do **Radar · Cenário A · diário**. Registra a falha em `bronze.execucao` (`recurso = 'alerta_falha'`) e **notifica** num webhook (Slack/Discord) configurado no nó *Monta o alerta* — troque o marcador `<URL_DO_WEBHOOK_DE_ALERTA>` dentro do n8n; sem canal, fica só o registro.\n\n**Não solta a trava:** ela pertence ao container (heartbeat); soltá-la aqui poderia liberar uma carga ainda viva. A trava expira sozinha se o heartbeat parar.",
+        "height": 260,
+        "width": 560,
+        "color": 7
+      }
+    },
+    {
+      "id": "5bf46c0d-e09a-499f-a3d7-5072de3edd8f",
+      "name": "Erro no cenário A",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "350a159e-f640-4df7-ba65-b22371d4b3e6",
+      "name": "Registra a falha",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        40,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO bronze.execucao\n       (rodada_id, origem_carga, disparado_por, modo, recurso, finalizado_em, status, mensagem)\nVALUES (gen_random_uuid(), 'python', 'agenda_n8n', 'incremental', 'alerta_falha', now(), 'erro', $1)\nRETURNING execucao_id, status;",
+        "options": {
+          "queryReplacement": "={{ [ ('n8n: workflow \"' + ($json.workflow?.name ?? '?') + '\" falhou no nó \"' + ($json.execution?.lastNodeExecuted ?? '?') + '\": ' + ($json.execution?.error?.message ?? 'sem mensagem')).slice(0, 1000) ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "CREDENCIAL_POSTGRES",
+          "name": "Radar · Postgres etl_radar"
+        }
+      }
+    },
+    {
+      "id": "e9a09d55-52bf-4652-b986-9dc08c6b1de0",
+      "name": "Monta o alerta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Mensagem unica de falha + canal de notificacao (webhook compativel com Slack/Discord).\n// O squad troca o marcador pela URL real do canal DENTRO do n8n; o arquivo exportado\n// volta com o marcador (regra da casa: nada de endereco/credencial no repositorio).\nconst url = '<URL_DO_WEBHOOK_DE_ALERTA>';\nconst erro = $('Erro no cenário A').item.json;\nconst exec = erro.execution ?? {};\nconst wf = erro.workflow ?? {};\nconst msg = `🚨 Radar de Expansão: o workflow \"${wf.name ?? '?'}\" falhou (execução ${exec.id ?? '?'}, nó \"${exec.lastNodeExecuted ?? '?'}\"): ${exec.error?.message ?? 'sem mensagem'}`;\nreturn [{ json: {\n  url,\n  configurar: url.length > 0 && !url.startsWith('<'),\n  payload: { text: msg, content: msg },\n} }];\n"
+      }
+    },
+    {
+      "id": "300a0523-c1a7-4de8-817c-4b4b10899ef6",
+      "name": "Canal configurado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        500,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fe9b3cd3-8e05-480d-9aa8-671c894bce91",
+              "leftValue": "={{ $json.configurar }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "2749c8f7-1f4f-4096-881f-dcaadf216933",
+      "name": "Notifica a falha",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        -100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "33583bfc-42e8-4354-9fab-794620aaf107",
+      "name": "Sem canal (só registro)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        720,
+        100
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Erro no cenário A": {
+      "main": [
+        [
+          {
+            "node": "Registra a falha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registra a falha": {
+      "main": [
+        [
+          {
+            "node": "Monta o alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Monta o alerta": {
+      "main": [
+        [
+          {
+            "node": "Canal configurado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Canal configurado?": {
+      "main": [
+        [
+          {
+            "node": "Notifica a falha",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sem canal (só registro)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "timezone": "America/Sao_Paulo",
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
