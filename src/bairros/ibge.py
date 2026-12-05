@@ -46,13 +46,15 @@ COLUNAS_CNEFE = ["COD_SETOR", "CEP", "DSC_LOCALIDADE", "NOM_TITULO_SEGLOGR", "NO
 COLUNAS_CATEGORIA = ["cd_setor", "quadra", "cep", "localidade", "titulo_logr", "nome_logr", "numero", "especie"]
 # ====================================================================
 
+import hashlib
 import io
 import json
 import os
 import re
 import time
+import urllib.error
 import urllib.request
-import zipfile
+from typing import Any
 
 import pandas as pd
 from pandas.api.types import union_categoricals
@@ -61,50 +63,88 @@ from src.bairros import config as C
 from src.bairros.geo import centroide, localizar, poligonos
 
 
-def _get(url, timeout=300):
+def _get(url: str, timeout: int = 300) -> bytes:
     for tentativa in range(TENTATIVAS):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": C.USER_AGENT})
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
-        except Exception as exc:
+        except (urllib.error.URLError, OSError, TimeoutError) as exc:
             if tentativa == TENTATIVAS - 1:
                 raise RuntimeError(f"falha ao baixar {url.split('?')[0]}: {exc}") from exc
             time.sleep(ESPERA_SEGUNDOS)
 
 
-def _salvar(url, destino):
-    if os.path.exists(destino) and os.path.getsize(destino) > 0:
-        return
+def _salvar(url: str, destino: str) -> None:
+    """Baixa atomicamente e reaproveita apenas cache com checksum valido."""
+    checksum = destino + ".sha256"
+    if os.path.exists(destino) and os.path.exists(checksum):
+        with open(checksum, encoding="ascii") as f:
+            esperado = f.read().strip()
+        with open(destino, "rb") as f:
+            atual = hashlib.sha256(f.read()).hexdigest()
+        if esperado == atual:
+            return
     dados = _get(url)
+    if not dados:
+        raise RuntimeError(f"resposta vazia ao baixar {url.split('?')[0]}")
+    if destino.endswith(".zip") and not zipfile.is_zipfile(io.BytesIO(dados)):
+        raise RuntimeError(f"arquivo ZIP invalido recebido de {url.split('?')[0]}")
+    digest = hashlib.sha256(dados).hexdigest()
     with open(destino + ".parcial", "wb") as f:
         f.write(dados)
     os.replace(destino + ".parcial", destino)
+    with open(checksum + ".parcial", "w", encoding="ascii") as f:
+        f.write(digest + "\n")
+    os.replace(checksum + ".parcial", checksum)
 
 
-def baixar(cod, p):
+def baixar(cod: str, p: dict[str, str]) -> dict[str, Any]:
     """Baixa (ou reaproveita do cache) os arquivos do IBGE do municipio. Devolve o meta."""
     for chave, url in C.AGREGADOS.items():
         _salvar(url, C.arquivo_agregado(p, chave))
     meta_path = os.path.join(p["cache"], "meta.json")
+    pasta_uf = C.CNEFE_MUN + f"{cod[:2]}_{C.UFS[cod[:2]]}/"
+    meta = None
     if os.path.exists(meta_path):
-        meta = json.load(open(meta_path, encoding="utf-8"))
-    else:
+        try:
+            with open(meta_path, encoding="utf-8") as f:
+                candidata = json.load(f)
+            nome_zip = candidata.get("cnefe_zip", "")
+            if (candidata.get("codigo") == cod and candidata.get("cnefe_url") == pasta_uf and
+                    re.fullmatch(rf"{cod}_[A-Za-z0-9_.-]+\.zip", nome_zip)):
+                meta = candidata
+        except (OSError, ValueError, TypeError):
+            meta = None
+    if meta is None:
         loc = json.loads(_get(C.LOCALIDADES_MUN.format(cod=cod)))
         if not loc:
             raise RuntimeError(f"municipio {cod} inexistente no IBGE")
         sid = json.loads(_get(C.SIDRA_POP.format(cod=cod)))
-        pasta_uf = C.CNEFE_MUN + f"{cod[:2]}_{C.UFS[cod[:2]]}/"
         nomes = set(re.findall(rf'href="({cod}_[^"]+\.zip)"', _get(pasta_uf).decode("latin-1")))
         if len(nomes) != 1:
             raise RuntimeError(f"CNEFE de {cod} nao encontrado")
         meta = {"codigo": cod, "nome": loc["nome"], "uf": C.UFS[cod[:2]], "pop_oficial_2022": int(sid[1]["V"]),
                 "cnefe_zip": nomes.pop(), "cnefe_url": pasta_uf}
+    if not re.fullmatch(rf"{cod}_[A-Za-z0-9_.-]+\.zip", meta["cnefe_zip"]):
+        raise RuntimeError(f"nome de CNEFE invalido para {cod}")
     # CNEFE (grande) vai para tmp; o worker apaga depois do pedido
     cnefe = os.path.join(p["tmp"], meta["cnefe_zip"])
     _salvar(meta["cnefe_url"] + meta["cnefe_zip"], cnefe)
     geo_path = os.path.join(p["cache"], "setores_2022.geojson")
-    if not os.path.exists(geo_path):
+    geo_valido = False
+    if os.path.exists(geo_path):
+        try:
+            with open(geo_path, encoding="utf-8") as f:
+                existente = json.load(f)
+            features = existente.get("features", [])
+            geo_valido = bool(features) and all(
+                isinstance(item, dict) and item.get("geometry") and item.get("properties", {}).get("cd_setor")
+                for item in features
+            )
+        except (AttributeError, OSError, ValueError, TypeError):
+            geo_valido = False
+    if not geo_valido:
         feats, inicio = [], 0
         while True:
             url = (C.WFS_SETORES + f"&CQL_FILTER=cd_mun=%27{cod}%27&sortBy=cd_setor"
@@ -128,7 +168,8 @@ def baixar(cod, p):
     return meta
 
 
-def _ler_zip_csv(caminho, filtro_col, prefixo, colunas=None):
+def _ler_zip_csv(caminho: str, filtro_col: str, prefixo: str,
+                 colunas: list[str] | None = None) -> pd.DataFrame:
     with zipfile.ZipFile(caminho) as z, z.open(z.namelist()[0]) as f:
         blocos = pd.read_csv(io.TextIOWrapper(f, encoding="latin-1"), sep=";", dtype=str,
                              chunksize=LINHAS_POR_BLOCO, usecols=colunas)
@@ -136,15 +177,16 @@ def _ler_zip_csv(caminho, filtro_col, prefixo, colunas=None):
     return pd.concat(partes) if partes else pd.DataFrame(columns=colunas or [])
 
 
-def _num(s, decimal=","):
+def _num(s: Any, decimal: str = ",") -> Any:
     s = s.astype(str).str.strip()
     if decimal == ",":
         s = s.str.replace(".", "", regex=False).str.replace(",", ".", regex=False)
     return pd.to_numeric(s, errors="coerce")
 
 
-def _bloco_cnefe(cn):
-    """Bloco do CNEFE reduzido as colunas usadas; a quadra sai do complemento "QUADRA" (cidades "quadra-casa")."""
+
+def _bloco_cnefe(cn: pd.DataFrame) -> pd.DataFrame:
+    """Bloco do CNEFE reduzido as colunas usadas; a quadra sai do complemento "QUADRA"."""
     quadra = pd.Series("", index=cn.index)
     for i in range(5, 0, -1):
         eh = cn[f"NOM_COMP_ELEM{i}"].fillna("").str.strip().str.upper() == "QUADRA"
@@ -157,9 +199,7 @@ def _bloco_cnefe(cn):
         "especie": cn["COD_ESPECIE"].fillna(""),
     })
 
-
-def _ler_cnefe(caminho):
-    """CNEFE em blocos; textos repetidos viram categoria (o Rio cabe em ~1 GB em vez de ~3 GB)."""
+def _ler_cnefe(caminho: str) -> pd.DataFrame:
     partes = []
     with zipfile.ZipFile(caminho) as z, z.open(z.namelist()[0]) as f:
         for cn in pd.read_csv(io.TextIOWrapper(f, encoding="utf-8", errors="replace"), sep=";", dtype=str,
@@ -175,9 +215,8 @@ def _ler_cnefe(caminho):
     return end
 
 
-def carregar(cod, p, meta):
-    """Setores (Censo 2022) e enderecos (CNEFE) do municipio, com conferencias."""
-    conf = {}
+def carregar(cod: str, p: dict[str, str], meta: dict[str, Any]) -> tuple[
+    pd.DataFrame, pd.DataFrame, dict[str, Any], dict[str, float], dict[str, Any]]:
     bas = _ler_zip_csv(C.arquivo_agregado(p, "basico"), "CD_MUN", cod)
     bas = bas[bas["CD_MUN"] == cod]
     st = pd.DataFrame({
