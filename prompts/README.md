@@ -74,3 +74,5 @@ O que muda no próximo pedido (e, se for regra, o que entrou no agents.md).
 | 7 | [01-dashboard.md](etapa-7-streamlit/01-dashboard.md) | Dashboard Streamlit lendo a camada gold, com cópia de contingência |
 | 7 | [02-simulador-e-dolar.md](etapa-7-streamlit/02-simulador-e-dolar.md) | Simulador de região, simulador de pesos, dólar do mês parcial e semáforo de hoje |
 | extra | [01-site-estatico.md](extra-site-de-apoio/01-site-estatico.md) | Site de apoio estático no GitHub Pages |
+| extra | [01-egm-instalacao-revisao-e-proposta.md](extra-revisao-egm/01-egm-instalacao-revisao-e-proposta.md) | EGM: instalação isolada, revisão Goldfish do spec e proposta persistência × transitório |
+| extra | [02-implementacao-revisao-v015.md](extra-revisao-egm/02-implementacao-revisao-v015.md) | Implementação da revisão v0.15 (T1–T5) + persistência × transitório |
