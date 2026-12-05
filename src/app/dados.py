@@ -40,6 +40,8 @@
 #                              e avisa na tela de quando sao os dados
 #   6. TopoJSON -> GeoJSON  -> a malha dos municipios vem em arcos compartilhados;
 #                              o app junta os arcos de cada contorno para o mapa
+#   7. sentinela de idade   -> compara a data de calculo da gold com o limite de
+#                              parametro_ranking e alerta mesmo com a API viva
 #
 # INSTALACAO: pip install -r requirements.txt
 # COMO RODAR: nao roda sozinho; e importado pelas paginas do dashboard
@@ -63,13 +65,17 @@ SEGREDOS = ("SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_CHAVE_LEITURA")
 LINHAS_POR_CHAMADA = 1000      # limite de linhas por resposta da API
 TIMEOUT_SEGUNDOS = 10
 TENTATIVAS = 2
+INTERVALO_MINIMO_API_SEGUNDOS = 0.2
 VALIDADE_CACHE_SEGUNDOS = 600  # 10 minutos
+IDADE_MAXIMA_GOLD_DIAS_PADRAO = 3  # usado so se parametro_ranking nao trouxer idade_maxima_gold_dias
 # ====================================================================
 
 import json
 import os
+import threading
 import time
 from pathlib import Path
+from typing import Any, Mapping
 
 import pandas as pd
 import requests
@@ -80,8 +86,21 @@ import formato as fmt
 
 RAIZ = Path(__file__).resolve().parents[2]
 PASTA_SNAPSHOT = RAIZ / "site" / "dados"
+_RATE_LOCK = threading.Lock()
+_ULTIMA_REQUISICAO = 0.0
+
+COLUNAS_MINIMAS = {
+    "ranking_expansao": {"municipio_id", "nota_final", "posicao_brasil"},
+    "indicadores_municipio": {"municipio_id", "municipio_nome"},
+    "ranking_criterio": {"criterio", "peso"},
+    "parametro_ranking": {"parametro", "valor"},
+    "contexto_macro": {"mes"},
+    "momento_expansao": {"mes", "recomendacao"},
+    "momento_atual": {"momento_id", "recomendacao"},
+}
 
 load_dotenv(RAIZ / ".env")  # credenciais vem do .env, nunca do codigo
+
 
 
 def ler_segredo(nome: str) -> str:
@@ -96,9 +115,31 @@ def ler_segredo(nome: str) -> str:
     return "" if (not valor or "<" in valor) else valor  # "<url-da-api>" e marcador
 
 
-def buscar_tabela_api(tabela: str, ordem: str, url: str, cabecalhos: dict) -> pd.DataFrame:
+def _esperar_api() -> None:
+    """Mantem uma cadencia minima entre as chamadas paginadas."""
+    global _ULTIMA_REQUISICAO
+    with _RATE_LOCK:
+        agora = time.monotonic()
+        espera = INTERVALO_MINIMO_API_SEGUNDOS - (agora - _ULTIMA_REQUISICAO)
+        if espera > 0:
+            time.sleep(espera)
+        _ULTIMA_REQUISICAO = time.monotonic()
+
+
+def _validar_lote(tabela: str, lote: Any) -> list[dict[str, Any]]:
+    """Valida formato e colunas minimas de um lote REST."""
+    if not isinstance(lote, list) or any(not isinstance(linha, dict) for linha in lote):
+        raise ValueError(f"gold.{tabela} devolveu lista de objetos invalida")
+    if lote:
+        ausentes = COLUNAS_MINIMAS[tabela] - set(lote[0])
+        if ausentes:
+            raise ValueError(f"gold.{tabela} sem colunas obrigatorias: {', '.join(sorted(ausentes))}")
+    return lote
+
+
+def buscar_tabela_api(tabela: str, ordem: str, url: str, cabecalhos: Mapping[str, str]) -> pd.DataFrame:
     """Busca uma tabela inteira da gold pela API REST, de 1000 em 1000 linhas."""
-    linhas: list[dict] = []
+    linhas: list[dict[str, Any]] = []
     deslocamento = 0
     while True:
         parametros = {
@@ -107,9 +148,10 @@ def buscar_tabela_api(tabela: str, ordem: str, url: str, cabecalhos: dict) -> pd
             "limit": LINHAS_POR_CHAMADA,
             "offset": deslocamento,
         }
-        lote = None
+        resposta: requests.Response | None = None
         for tentativa in range(1, TENTATIVAS + 1):
             try:
+                _esperar_api()
                 resposta = requests.get(
                     f"{url}/rest/v1/{tabela}",
                     params=parametros,
@@ -117,12 +159,20 @@ def buscar_tabela_api(tabela: str, ordem: str, url: str, cabecalhos: dict) -> pd
                     timeout=TIMEOUT_SEGUNDOS,
                 )
                 resposta.raise_for_status()
-                lote = resposta.json()
+                lote = _validar_lote(tabela, resposta.json())
                 break
             except (requests.RequestException, ValueError):
                 if tentativa == TENTATIVAS:
                     raise
-                time.sleep(1)
+                espera = 1.0
+                if resposta is not None and resposta.status_code == 429:
+                    try:
+                        espera = min(float(resposta.headers.get("Retry-After", "1")), 300.0)
+                    except ValueError:
+                        espera = 1.0
+                time.sleep(espera)
+        if lote is None:
+            raise ValueError(f"gold.{tabela} nao devolveu dados")
         linhas.extend(lote)
         if len(lote) < LINHAS_POR_CHAMADA:
             break
@@ -133,9 +183,21 @@ def buscar_tabela_api(tabela: str, ordem: str, url: str, cabecalhos: dict) -> pd
 
 
 def ler_json_colunar(caminho: Path) -> pd.DataFrame:
-    """Le um JSON no formato {colunas, linhas} do site de apoio."""
+    """Le e valida um JSON no formato {colunas, linhas} do site de apoio."""
     conteudo = json.loads(caminho.read_text(encoding="utf-8"))
-    return pd.DataFrame(conteudo["linhas"], columns=conteudo["colunas"])
+    colunas = conteudo.get("colunas")
+    linhas = conteudo.get("linhas")
+    if not isinstance(colunas, list) or not isinstance(linhas, list):
+        raise ValueError(f"snapshot invalido: {caminho}")
+    if any(not isinstance(linha, list) or len(linha) != len(colunas) for linha in linhas):
+        raise ValueError(f"snapshot com quantidade de valores inconsistente: {caminho}")
+    quadro = pd.DataFrame(linhas, columns=colunas)
+    ausentes = COLUNAS_MINIMAS.get(caminho.stem, set()) - set(quadro.columns)
+    if ausentes:
+        raise ValueError(f"snapshot {caminho.name} sem colunas obrigatorias: {', '.join(sorted(ausentes))}")
+    return quadro
+
+
 
 
 def ler_meta_snapshot() -> dict:
@@ -173,6 +235,33 @@ def preparar(tabelas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
     return tabelas
 
 
+def idade_da_gold(gerado_em: Any, tabelas: dict[str, pd.DataFrame]) -> dict:
+    """Idade da gold em dias e se passou do limite (sentinela de frescor, spec 9.1).
+
+    Vale nos dois caminhos (API e copia): pipeline parado serve dado velho sem
+    erro de leitura. O job diario recalcula a gold mesmo sem dado novo, entao
+    'sem_novidade' legitimo nao dispara o alerta.
+    """
+    limite = float(IDADE_MAXIMA_GOLD_DIAS_PADRAO)
+    parametros = tabelas.get("parametro_ranking")
+    if parametros is not None and not parametros.empty:
+        linha = parametros.loc[parametros["parametro"] == "idade_maxima_gold_dias", "valor"]
+        if not linha.empty:
+            limite = float(linha.iloc[0])
+    idade = None
+    try:
+        instante = pd.Timestamp(gerado_em)
+        if pd.isna(instante):
+            raise ValueError("sem data de calculo")
+        if instante.tzinfo is None:  # data sem fuso: assume UTC (padrao do banco)
+            instante = instante.tz_localize("UTC")
+        idade = (pd.Timestamp.now(tz="UTC") - instante).total_seconds() / 86400.0
+    except (ValueError, TypeError):
+        idade = None  # sem data nao da para medir; o aviso de fonte ja cobre a copia
+    return {"idade_dias": idade, "idade_maxima_dias": limite,
+            "alerta_idade": idade is not None and idade > limite}
+
+
 @st.cache_data(ttl=VALIDADE_CACHE_SEGUNDOS, show_spinner="Lendo a camada gold...")
 def carregar_gold() -> dict:
     """Devolve as 6 tabelas da gold + de onde vieram (API ou copia de contingencia)."""
@@ -190,16 +279,18 @@ def carregar_gold() -> dict:
             for t, o in TABELAS_OPCIONAIS.items():
                 try:
                     tabelas[t] = buscar_tabela_api(t, o, url, cabecalhos)
-                except Exception:  # tabela opcional ausente nao derruba a leitura
+                except (requests.RequestException, ValueError, KeyError, TypeError):  # tabela opcional ausente nao derruba a leitura
                     tabelas[t] = pd.DataFrame()
             tabelas = preparar(tabelas)
+            gerado_em = tabelas["ranking_expansao"]["calculado_em"].max()
             return {
                 "tabelas": tabelas,
                 "fonte": "api",
-                "gerado_em": tabelas["ranking_expansao"]["calculado_em"].max(),
+                "gerado_em": gerado_em,
                 "motivo": "",
+                **idade_da_gold(gerado_em, tabelas),
             }
-        except Exception as erro:  # qualquer falha da API -> copia de contingencia
+        except (requests.RequestException, ValueError, KeyError, TypeError) as erro:  # falha da API -> copia de contingencia
             codigo = getattr(getattr(erro, "response", None), "status_code", None)
             motivo = f"a API da gold não respondeu (HTTP {codigo})" if codigo else \
                 "a API da gold não respondeu"
@@ -211,11 +302,13 @@ def carregar_gold() -> dict:
         caminho = PASTA_SNAPSHOT / f"{t}.json"
         tabelas[t] = ler_json_colunar(caminho) if caminho.exists() else pd.DataFrame()
     tabelas = preparar(tabelas)
+    gerado_em = ler_meta_snapshot().get("gerado_em")
     return {
         "tabelas": tabelas,
         "fonte": "snapshot",
-        "gerado_em": ler_meta_snapshot().get("gerado_em"),
+        "gerado_em": gerado_em,
         "motivo": motivo,
+        **idade_da_gold(gerado_em, tabelas),
     }
 
 
