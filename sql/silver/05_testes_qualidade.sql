@@ -7,6 +7,23 @@
 -- Rodar como etl_radar. Idempotente.
 -- =============================================================================
 
+-- Detalhe da conferencia IPCA IBGE (7060) x BCB (433), mes a mes (spec.md 4, v0.15).
+-- Tolerancia de 0,05 p.p. + carencia de 2 meses (o IBGE revisa meses recentes).
+-- A serie 433 e opcional: sem ela, a view fica vazia e o teste 12 passa trivialmente.
+CREATE OR REPLACE VIEW silver.vw_ipca_divergencias AS
+SELECT i.data,
+       i.valor                              AS valor_ibge,
+       b.valor                              AS valor_bcb,
+       round(abs(i.valor - b.valor), 4)     AS diferenca_pp,
+       (abs(i.valor - b.valor) <= 0.05
+        OR i.data >= date_trunc('month', current_date) - interval '2 months') AS tolerada
+FROM silver.fato_indicador_macro AS i
+JOIN silver.fato_indicador_macro AS b
+  ON b.data = i.data AND b.indicador_id = 'ipca_mensal_bcb'
+WHERE i.indicador_id = 'ipca_mensal';
+
+COMMENT ON VIEW silver.vw_ipca_divergencias IS 'IPCA IBGE x BCB por mes: diferenca em p.p. e se esta tolerada (0,05 p.p. ou mes em carencia de 2 meses).';
+
 CREATE OR REPLACE VIEW silver.vw_testes_qualidade AS
 WITH
 localidades_bronze AS (   -- todos os municipios citados nos agregados vigentes da bronze
@@ -18,13 +35,10 @@ localidades_bronze AS (   -- todos os municipios citados nos agregados vigentes 
     WHERE v.recurso LIKE 'ibge_agregado_%'
       AND s -> 'localidade' -> 'nivel' ->> 'id' = 'N6'
 ),
-ipca_comparado AS (       -- mesmo mes no IBGE (7060) e no BCB (433)
-    SELECT i.data
-    FROM silver.fato_indicador_macro AS i
-    JOIN silver.fato_indicador_macro AS b
-      ON b.data = i.data AND b.indicador_id = 'ipca_mensal_bcb'
-    WHERE i.indicador_id = 'ipca_mensal'
-      AND abs(i.valor - b.valor) > 0.005
+ipca_comparado AS (       -- meses fora da tolerancia (0,05 p.p. + carencia de 2 meses; spec.md 4)
+    SELECT data
+    FROM silver.vw_ipca_divergencias
+    WHERE NOT tolerada
 ),
 testes (ordem, teste, esperado, obtido) AS (
     SELECT 1, 'regioes na dim_regiao', 5::bigint, (SELECT count(*) FROM silver.dim_regiao)
@@ -73,7 +87,7 @@ testes (ordem, teste, esperado, obtido) AS (
     SELECT 11, 'datas futuras nos fatos macro', 0,
            (SELECT count(*) FROM silver.fato_indicador_macro WHERE data > current_date)
     UNION ALL
-    SELECT 12, 'meses com IPCA divergente entre IBGE e BCB', 0,
+    SELECT 12, 'meses IPCA IBGE x BCB fora da tolerancia (0,05 p.p.)', 0,
            (SELECT count(*) FROM ipca_comparado)
     UNION ALL
     SELECT 13, 'municipios sem coordenada (centroide)', 0,
