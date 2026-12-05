@@ -1,5 +1,12 @@
 # Radar de Expansão
 
+[![qualidade e seguranca](https://github.com/JJ-Junior/radar-expansao/actions/workflows/quality-security.yml/badge.svg)](https://github.com/JJ-Junior/radar-expansao/actions/workflows/quality-security.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
+[![Supabase](https://img.shields.io/badge/Supabase-Postgres-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
+[![n8n](https://img.shields.io/badge/n8n-automa%C3%A7%C3%A3o-EA4B71?logo=n8n&logoColor=white)](https://n8n.io)
+[![Streamlit](https://img.shields.io/badge/Streamlit-dashboard-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io)
+
 > **Status:** pipeline implementado. A execução depende das credenciais e da infraestrutura descritas em `docs/instalacao.md`.
 >
 > | Etapa | Situação |
@@ -61,6 +68,32 @@ flowchart LR
 Na internet ficam só o site de apoio e a API de leitura da gold; Studio e n8n são administrados apenas por túnel SSH.
 
 Detalhes completos (endpoints, modelo das tabelas, regras de transformação, lotes, carga incremental e os dois cenários de ingestão) em [`spec.md`](spec.md).
+
+### 3.1 Dicionário de dados da gold (contrato de leitura)
+
+A gold é a única camada exposta ao consumo. Sete tabelas, recalculadas inteiras por `gold.atualizar()`
+(DDL completo em [`sql/gold/01_tabelas.sql`](sql/gold/01_tabelas.sql)):
+
+| Tabela | Granularidade | Colunas-chave | Responde |
+|---|---|---|---|
+| `gold.indicadores_municipio` | 1 linha por município | `populacao`, `crescimento_pop_aa`, `pib_per_capita`, `renda_dom_per_capita`, `academias_por_10mil_hab`, `salario_medio`, `latitude`/`longitude`, `populacao_projetada`, `lacuna_academias` | P1, P3, P4, P9 |
+| `gold.ranking_expansao` | 1 linha por município com ≥ 50 mil hab. | `nota_<criterio>` (7 notas 0–100), `nota_final`, `posicao_brasil`/`_regiao`/`_uf`, `recomendado_top5`, `ordem_recomendacao`, `dados_incompletos`, `peso_considerado` | P2, P5, P8 |
+| `gold.ranking_criterio` | 1 linha por critério | `peso`, `sentido`, `fonte`, `versao_pesos` | P8 |
+| `gold.parametro_ranking` | 1 linha por parâmetro | `valor`, `descricao`, `versao_pesos` (trava de renda, semáforo, sentinela de idade, persistência) | P7, P8, P9 |
+| `gold.contexto_macro` | 1 linha por mês | `selic_meta`, `dolar_medio`, `ipca_mensal`, `ipca_12m`, variações em 12 m, `mes_parcial` + 15 colunas de persistência × transitório por sinal | P6 |
+| `gold.momento_atual` | 1 linha (o agora) | `sinal_juros`/`sinal_inflacao`/`sinal_cambio`, `pontuacao`, `recomendacao`, `justificativa`, datas de referência (`ref_*`) + persistência por sinal | P7 |
+| `gold.momento_expansao` | 1 linha por mês | os 3 sinais, `pontuacao`, `recomendacao`, `justificativa`, `mes_parcial` | P6, P7 |
+
+**Contrato de acesso.** O dashboard lê `GET {SUPABASE_URL}/rest/v1/<tabela>` (API REST do Supabase), com
+chaves em variáveis de ambiente e papel **somente leitura** restrito ao schema `gold` com RLS. Convenções:
+nomes em `snake_case` sem acento; chaves `<entidade>_id`; datas de controle `<acao>_em` (`timestamptz`);
+notas `nota_<criterio>` de 0 a 100; símbolos de ausência da fonte (`-`, `...`, `X`, `..`) viram nulo **com flag**
+na silver — nunca zero silencioso.
+
+**Cópias offline (mesmo contrato).** `site/dados/<tabela>.json` espelha cada tabela no formato
+`{"tabela", "gerado_em", "colunas", "linhas"}` — é o fallback do dashboard e a vitrine do site, validado por
+[`src/quality/validar.py`](src/quality/validar.py). O Parquet Snappy em `output/parquet/<tabela>/ano=AAAA/mes=MM/`
+é **artefato de exportação** para análise externa, não a fonte de verdade (a fonte de verdade é o Postgres).
 
 ## 4. Infraestrutura (Supabase e n8n autohospedados via Docker)
 
@@ -131,6 +164,16 @@ em `.github/workflows/quality-security.yml`.
 ## 6. Como rodar o projeto
 
 _(roteiro completo em [`spec.md`](spec.md#10-stack-e-como-rodar); o comando abaixo é o caminho recomendado)_
+
+**Atalhos** (na raiz do repositório, com o `.env` preenchido):
+
+| Comando | O que faz |
+|---|---|
+| `make setup` | cria o `.venv`, instala as dependências fixadas e copia o `.env.example` (Linux/macOS/WSL) |
+| `make run` ou `./run.sh` | pipeline incremental ponta a ponta (`make run ARGS="--modo inicial"` para a 1ª carga histórica) |
+| `.\run.ps1` | o mesmo pipeline no Windows/PowerShell (aceita `-modo inicial`, `-fonte bcb`, …) |
+| `make test` | pytest + contrato de qualidade dos snapshots |
+| `make lint` | ruff com as regras de [`ruff.toml`](ruff.toml) |
 
 **Execução ponta a ponta:**
 
@@ -293,6 +336,10 @@ rebuild do container `radar-etl` (novo disparador), reimportar os workflows alte
 | `docs/instalacao.md` | Guia de instalação da infraestrutura |
 | `docs/responsabilidades.md` | Frentes de trabalho, tarefas e prazos do squad |
 | `docs/img/` | Prints do dashboard e da execução do n8n |
+| `tests/` | Testes automatizados (exportação Parquet, contrato de qualidade, segurança de bairros) |
+| `.github/` | CI de qualidade e segurança + modelos de PR e issue |
+| `Makefile`, `run.sh`, `run.ps1` | Atalhos: `make setup/run/test/lint/clean` e wrappers do pipeline |
+| `LICENSE` | Licença MIT |
 
 ## 8. Fontes de dados
 

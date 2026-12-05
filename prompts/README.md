@@ -76,3 +76,4 @@ O que muda no próximo pedido (e, se for regra, o que entrou no agents.md).
 | extra | [01-site-estatico.md](extra-site-de-apoio/01-site-estatico.md) | Site de apoio estático no GitHub Pages |
 | extra | [01-egm-instalacao-revisao-e-proposta.md](extra-revisao-egm/01-egm-instalacao-revisao-e-proposta.md) | EGM: instalação isolada, revisão Goldfish do spec e proposta persistência × transitório |
 | extra | [02-implementacao-revisao-v015.md](extra-revisao-egm/02-implementacao-revisao-v015.md) | Implementação da revisão v0.15 (T1–T5) + persistência × transitório |
+| 8 | [01-profissionalizacao-github.md](etapa-8-github-readme/01-profissionalizacao-github.md) | Profissionalização do GitHub: licença, lint no CI, Makefile/run, badges e dicionário de dados |
