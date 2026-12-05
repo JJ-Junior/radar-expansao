@@ -1,0 +1,4 @@
+# Ferramentas de verificacao do projeto (Python 3.12).
+-r requirements.lock
+pip-audit==2.9.0
+pytest==8.3.5
