@@ -229,11 +229,11 @@ def main() -> None:
         lon, lat = centros.get(m["municipio-id"], (None, None))  # municipio novo pode nao ter malha
         linhas.append([m["municipio-id"], m["regiao-imediata-id"], m["regiao-imediata-nome"],
                        m["regiao-intermediaria-id"], m["regiao-intermediaria-nome"], lon, lat])
-    sem_ponto = sum(1 for l in linhas if l[5] is None)
+    sem_ponto = sum(1 for ln in linhas if ln[5] is None)
 
     conteudo = {"tabela": "ibge.territorio", "gerado_em": datetime.now().astimezone().isoformat(timespec="seconds"),
                 "colunas": colunas}
-    corpo = ",\n".join(json.dumps(l, ensure_ascii=False, separators=(",", ":")) for l in linhas)
+    corpo = ",\n".join(json.dumps(ln, ensure_ascii=False, separators=(",", ":")) for ln in linhas)
     texto = json.dumps(conteudo, ensure_ascii=False)[:-1] + ',"linhas":[\n' + corpo + "\n]}\n"
     caminho = PASTA_DADOS / "territorio.json"
     caminho.write_text(texto, encoding="utf-8")
