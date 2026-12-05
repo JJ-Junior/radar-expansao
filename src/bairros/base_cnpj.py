@@ -71,20 +71,23 @@ if __package__ in (None, ""):
 from src.bairros import config as C  # noqa: E402
 
 WEBDAV = "https://arquivos.receitafederal.gov.br/public.php/webdav/Dados/Cadastros/CNPJ/" + C.CNPJ_MES + "/"
-AUTH = "Basic " + base64.b64encode((C.CNPJ_COMPARTILHAMENTO + ":").encode()).decode()
 
 
-def log(msg):
-    print(time.strftime("%Y-%m-%d %H:%M:%S ") + msg, flush=True)
-
-
-def norm(t):
-    t = unicodedata.normalize("NFKD", str(t)).encode("ascii", "ignore").decode().upper()
-    return re.sub(r"\s+", " ", re.sub(r"[^A-Z0-9]", " ", t)).strip()
+def cabecalho_auth():
+    """Monta a autenticacao somente quando o segredo foi configurado."""
+    if not C.CNPJ_COMPARTILHAMENTO:
+        raise RuntimeError("CNPJ_COMPARTILHAMENTO ausente: configure o segredo no ambiente.")
+    valor = base64.b64encode((C.CNPJ_COMPARTILHAMENTO + ":").encode()).decode()
+    return "Basic " + valor
 
 
 def requisitar(url, headers=None, metodo="GET", timeout=300):
-    req = urllib.request.Request(url, headers={"Authorization": AUTH, **(headers or {})}, method=metodo)
+    """Faz uma requisicao autenticada ao compartilhamento da Receita."""
+    req = urllib.request.Request(
+        url,
+        headers={"Authorization": cabecalho_auth(), **(headers or {})},
+        method=metodo,
+    )
     return urllib.request.urlopen(req, timeout=timeout)
 
 
@@ -136,7 +139,11 @@ def cmd_baixar():
     os.makedirs(pasta_base, exist_ok=True)
     os.makedirs(tmp, exist_ok=True)
     estado_path = os.path.join(tmp, "estado.json")
-    estado = json.load(open(estado_path, encoding="utf-8")) if os.path.exists(estado_path) else {}
+    if os.path.exists(estado_path):
+        with open(estado_path, encoding="utf-8") as arquivo:
+            estado = json.load(arquivo)
+    else:
+        estado = {}
     parcial = os.path.join(tmp, "academias_sem_ibge.csv")
     if not estado:
         with open(parcial, "w", newline="", encoding="utf-8") as f:
@@ -177,7 +184,8 @@ def cmd_baixar():
         estado[nome] = {"linhas_brasil": lidas, "gravadas": n, "mb": round(tam / 1e6, 1),
                         "min_download": round((t1 - t0) / 60, 1), "min_filtro": round((time.time() - t1) / 60, 1),
                         "concluido": True}
-        json.dump(estado, open(estado_path, "w", encoding="utf-8"), indent=2)
+        with open(estado_path, "w", encoding="utf-8") as arquivo:
+            json.dump(estado, arquivo, indent=2)
         log(f"{nome}: {estado[nome]}; zip apagado")
 
     nome_rf, por_nome = de_para_municipios(tmp)
@@ -203,8 +211,8 @@ def cmd_baixar():
               "maiores_sem_codigo": sorted(([*k, v] for k, v in sem_ibge.items()), key=lambda x: -x[3])[:30],
               "casados_por_aproximacao": sorted(f"{uf} {nome} -> {cod}" for (uf, nome), cod in aproximado.items() if cod),
               "minutos": round((time.time() - t_geral) / 60, 1), "arquivos": estado}
-    json.dump(resumo, open(os.path.join(pasta_base, "academias_brasil_resumo.json"), "w", encoding="utf-8"),
-              ensure_ascii=False, indent=2)
+    with open(os.path.join(pasta_base, "academias_brasil_resumo.json"), "w", encoding="utf-8") as arquivo:
+        json.dump(resumo, arquivo, ensure_ascii=False, indent=2)
     log(f"FIM: {total} linhas; {resumo['sem_codigo_ibge']} sem codigo IBGE; {saida}")
 
 
@@ -212,12 +220,39 @@ def cmd_carregar():
     from src.ingestao.comum import conectar
     caminho = C.arquivo_base()
     conn = conectar()
-    with conn, conn.cursor() as cur, open(caminho, encoding="utf-8") as f:
-        cur.execute("TRUNCATE bairros.academia")
-        cur.copy_expert(f"COPY bairros.academia ({', '.join(COLUNAS)}) FROM STDIN "
-                        "WITH (FORMAT csv, DELIMITER ';', HEADER true, NULL '')", f)
-        cur.execute("SELECT count(*), count(cod_municipio) FROM bairros.academia")
-        total, com_ibge = cur.fetchone()
+    try:
+        with conn, conn.cursor() as cur, open(caminho, encoding="utf-8") as f:
+            cur.execute(
+                "CREATE TEMP TABLE _academia_stage (LIKE bairros.academia INCLUDING DEFAULTS) "
+                "ON COMMIT DROP"
+            )
+            cur.copy_expert(
+                f"COPY _academia_stage ({', '.join(COLUNAS)}) FROM STDIN "
+                "WITH (FORMAT csv, DELIMITER ';', HEADER true, NULL '')",
+                f,
+            )
+            cur.execute(
+                """SELECT count(*), count(cod_municipio), count(DISTINCT data_referencia),
+                          min(data_referencia), max(data_referencia)
+                     FROM _academia_stage
+                    WHERE situacao = '02'"""
+            )
+            total, com_ibge, referencias, referencia_min, referencia_max = cur.fetchone()
+            if not total:
+                raise RuntimeError("CSV de academias vazio ou sem estabelecimentos ativos.")
+            if referencias != 1 or referencia_min != C.CNPJ_MES or referencia_max != C.CNPJ_MES:
+                raise RuntimeError("CSV de academias com data_referencia inconsistente.")
+            cur.execute("TRUNCATE bairros.academia")
+            cur.execute(
+                f"INSERT INTO bairros.academia ({', '.join(COLUNAS)}) "
+                f"SELECT {', '.join(COLUNAS)} FROM _academia_stage"
+            )
+            cur.execute("SELECT count(*) FROM bairros.academia")
+            carregadas = cur.fetchone()[0]
+            if carregadas != total:
+                raise RuntimeError("Quantidade carregada diverge da tabela de staging.")
+    finally:
+        conn.close()
     log(f"bairros.academia: {total} linhas ({com_ibge} com codigo IBGE)")
 
 

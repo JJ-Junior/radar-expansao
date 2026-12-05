@@ -62,8 +62,9 @@ MAX_CONSULTAS_CEP = 150   # teto por municipio (o resto fica sem coordenada)
 PAUSA_CEP_SEGUNDOS = 0.5
 USER_AGENT = "radar-expansao/0.1 (projeto academico de engenharia de dados)"
 
-CNPJ_MES = "2026-11"
-CNPJ_COMPARTILHAMENTO = "gn672Ad4CF8N6TK"
+CNPJ_MES_PADRAO = "2026-11"
+CNPJ_COMPARTILHAMENTO = ""  # carregado de CNPJ_COMPARTILHAMENTO no ambiente
+CNPJ_MES = ""                # carregado de CNPJ_MES no ambiente
 CNAE_ACADEMIA = "9313100"
 CNAE_ENSINO_ESPORTES = "8591100"
 UFS = {"11": "RO", "12": "AC", "13": "AM", "14": "RR", "15": "PA", "16": "AP", "17": "TO", "21": "MA", "22": "PI",
@@ -73,6 +74,8 @@ UFS = {"11": "RO", "12": "AC", "13": "AM", "14": "RR", "15": "PA", "16": "AP", "
 
 import os
 
+CNPJ_MES = os.getenv("CNPJ_MES", CNPJ_MES_PADRAO)
+CNPJ_COMPARTILHAMENTO = os.getenv("CNPJ_COMPARTILHAMENTO", "").strip()
 
 def dir_dados():
     return os.getenv("DIR_DADOS") or DIR_DADOS_PADRAO
