@@ -2,7 +2,7 @@
 // Pesos, descrições e fontes vêm de ranking_criterio.json; nada é fixado aqui além da ordem de exibição.
 
 import { COMPONENTES, CRITERIOS, FRASE_PERCENTIL, nomeComponente, pesoDoCriterio, textosCriterios } from "./indicadores.js";
-import { decimal, inteiro } from "./formato.js";
+import { decimal, htmlSeguro, inteiro } from "./formato.js";
 import { quantidadeRecomendada, travaDeRenda } from "./recomendacao.js";
 import { movimentoLigado } from "./movimento.js";
 
@@ -32,10 +32,10 @@ export function desenharCriterios({ estado }) {
     const fora = [Math.cos(meio) * 284, Math.sin(meio) * 284];
     const dentro = [Math.cos(meio) * 172, Math.sin(meio) * 172];
     const ancora = Math.abs(fora[0]) < 20 ? "middle" : fora[0] > 0 ? "start" : "end";
-    return `<g class="setor-grupo" data-criterio="${c.criterio}">
-      <path class="setor" d="${arco(R_INTERNO, R_EXTERNO, a0, a1)}"><title>${c.nome}: peso ${Math.round(c.peso * 100)}%</title></path>
+    return `<g class="setor-grupo" data-criterio="${htmlSeguro(c.criterio)}">
+      <path class="setor" d="${arco(R_INTERNO, R_EXTERNO, a0, a1)}"><title>${htmlSeguro(`${c.nome}: peso ${Math.round(c.peso * 100)}%`)}</title></path>
       <text class="peso" x="${dentro[0]}" y="${dentro[1]}" text-anchor="middle" dominant-baseline="middle">${Math.round(c.peso * 100)}%</text>
-      <text class="nome" x="${fora[0]}" y="${fora[1]}" text-anchor="${ancora}" dominant-baseline="middle">${c.nome}</text>
+      <text class="nome" x="${fora[0]}" y="${fora[1]}" text-anchor="${ancora}" dominant-baseline="middle">${htmlSeguro(c.nome)}</text>
     </g>`;
   }).join("");
   const aneis = [R_INTERNO, 140, 195, R_EXTERNO].map((r, i) => `<circle class="anel ${i === 3 ? "anel--forte" : ""}" r="${r}"/>`).join("");
@@ -44,7 +44,7 @@ export function desenharCriterios({ estado }) {
     return `<line class="tique" x1="${r0 * Math.cos(a)}" y1="${r0 * Math.sin(a)}" x2="${r1 * Math.cos(a)}" y2="${r1 * Math.sin(a)}"/>`;
   }).join("");
   document.getElementById("ideal-radar").innerHTML = `
-    <svg class="hud" viewBox="-340 -320 680 640" role="img" aria-label="Pesos dos critérios: ${criterios.map((c) => `${c.nome} ${Math.round(c.peso * 100)}%`).join(", ")}">
+    <svg class="hud" viewBox="-340 -320 680 640" role="img" aria-label="Pesos dos critérios: ${criterios.map((c) => htmlSeguro(`${c.nome} ${Math.round(c.peso * 100)}%`)).join(", ")}">
       <defs><linearGradient id="hud-varredura" x1="0" y1="0" x2="1" y2="0">
         <stop offset="0" stop-color="var(--limao)" stop-opacity="0"/><stop offset="1" stop-color="var(--limao)" stop-opacity=".22"/></linearGradient></defs>
       ${aneis}${tiques}
@@ -55,11 +55,11 @@ export function desenharCriterios({ estado }) {
     </svg>`;
 
   document.getElementById("ideal-lista").innerHTML = criterios.map((c) => `
-    <li data-criterio="${c.criterio}">
-      <span class="codigo">${c.codigo}</span>
-      <span class="titulo">${c.nome}</span>
+    <li data-criterio="${htmlSeguro(c.criterio)}">
+      <span class="codigo">${htmlSeguro(c.codigo)}</span>
+      <span class="titulo">${htmlSeguro(c.nome)}</span>
       <span class="peso">${Math.round(c.peso * 100)}%</span>
-      <span class="detalhe">${c.descricao ?? ""}<br><span>${c.fonte ?? ""} · ${c.sentido === "menor_melhor" ? "↓ menor é melhor" : "↑ maior é melhor"}</span></span>
+      <span class="detalhe">${htmlSeguro(c.descricao ?? "")}<br><span>${htmlSeguro(c.fonte ?? "")} · ${c.sentido === "menor_melhor" ? "↓ menor é melhor" : "↑ maior é melhor"}</span></span>
     </li>`).join("");
 
   // setor e linha da lista se acendem juntos
@@ -89,10 +89,10 @@ export function desenharCriterios({ estado }) {
       const t = textos[k.criterio];
       const peso = Math.round((pesoDoCriterio(estado.criterios, k.criterio) ?? 0) * 100);
       return `<li class="compoe__item">
-        <span class="compoe__nome">${k.nome}<span class="compoe__peso">peso ${peso}% · ${t.sentido}</span></span>
-        <p><small>O que mede</small>${t.mede}</p>
-        <p><small>De onde vem</small>${t.fonte}</p>
-        <p><small>Por que importa</small>${t.porque}</p>
+        <span class="compoe__nome">${htmlSeguro(k.nome)}<span class="compoe__peso">peso ${peso}% · ${htmlSeguro(t.sentido)}</span></span>
+        <p><small>O que mede</small>${htmlSeguro(t.mede)}</p>
+        <p><small>De onde vem</small>${htmlSeguro(t.fonte)}</p>
+        <p><small>Por que importa</small>${htmlSeguro(t.porque)}</p>
       </li>`;
     }).join("");
     document.getElementById("compoe-percentil").textContent = FRASE_PERCENTIL;
@@ -101,7 +101,7 @@ export function desenharCriterios({ estado }) {
   // ------------------------------------------------------------ fórmula
   const nomeColuna = (c) => c.criterio;
   document.getElementById("formula").innerHTML =
-    `nota_final = ${criterios.map((c) => `<b>${String(c.peso.toFixed(2)).replace(".", ",")}</b> × nota_${nomeColuna(c)}`).join("\n           + ")}\n\n` +
+    `nota_final = ${criterios.map((c) => `<b>${String(c.peso.toFixed(2)).replace(".", ",")}</b> × nota_${htmlSeguro(nomeColuna(c))}`).join("\n           + ")}\n\n` +
     `nota_&lt;critério&gt; = percentil da cidade no universo (0 a 100)  · invertido quando menor é melhor
 ` +
     `sem dado num critério  → nota_final = Σ(peso × nota) / Σ(pesos com dado)`;
@@ -122,10 +122,10 @@ export function desenharCamadas({ estado }) {
   const { camadas, exportado, eh_previa: previa } = estado.meta;
   const tabelas = (camada) => {
     const reais = camadas?.[camada];
-    if (reais) return `<ul>${reais.map((t) => `<li>${t.tabela.split(".")[1]}<span>${inteiro(t.linhas)}</span></li>`).join("")}</ul>`;
+    if (reais) return `<ul>${reais.map((t) => `<li>${htmlSeguro(t.tabela.split(".")[1])}<span>${inteiro(t.linhas)}</span></li>`).join("")}</ul>`;
     return `<ul>${PREVISTAS[camada].map((t) => {
       const n = camada === "gold" ? exportado?.[t] : null;
-      return `<li>${t}<span>${n !== null && n !== undefined ? `${inteiro(n)}*` : "aguardando"}</span></li>`;
+      return `<li>${htmlSeguro(t)}<span>${n !== null && n !== undefined ? `${inteiro(n)}*` : "aguardando"}</span></li>`;
     }).join("")}</ul>`;
   };
   const etapas = [
