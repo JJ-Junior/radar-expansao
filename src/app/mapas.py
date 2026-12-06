@@ -66,7 +66,8 @@ def seletor_de_fundo(chave: str, padrao: str) -> str:
 def zoom_para(caixa: tuple, altura_px: int) -> tuple[dict, float]:
     """Centro e zoom do mapa de ruas que mostram a caixa (lon_min, lon_max, lat_min, lat_max) inteira."""
     lon0, lon1, lat0, lat1 = caixa
-    mercator = lambda lat: math.log(math.tan(math.pi / 4 + math.radians(lat) / 2))
+    def mercator(lat):
+        return math.log(math.tan(math.pi / 4 + math.radians(lat) / 2))
     vao_lon = max(lon1 - lon0, 1e-4)
     vao_y = max(mercator(lat1) - mercator(lat0), 1e-6)
     zoom_x = math.log2(LARGURA_REFERENCIA_PX * 360 / (512 * vao_lon))   # o mundo tem 512 px no zoom 0

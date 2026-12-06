@@ -17,7 +17,8 @@
 # ENTRADA:  tabelas gold.* do Supabase autohospedado via Docker (conexao pelo
 #           .env, incluindo DB_SSLMODE) + contagem de linhas das camadas
 #           bronze, silver e gold
-# SAIDA:    site/dados/*.json e site/img/previa.jpg (substitui os arquivos a cada execucao)
+# SAIDA:    site/dados/*.json, output/qualidade.json, output/parquet/ e
+#           site/img/previa.jpg (substitui os arquivos a cada execucao)
 #
 # =============================================================================
 # NOVIDADES DESTA ETAPA (vs o que voce ja aprendeu no curso)
@@ -68,22 +69,30 @@ CAMADAS = ["bronze", "silver", "gold"]   # contagem de linhas para a secao "Dado
 POPULACAO_MINIMA = 50_000                # so informativo no meta.json (o corte vale na gold)
 ANO_CENSO = 2022
 CASAS_DECIMAIS = 6
+PASTA_PARQUET_RELATIVA = "output/parquet"
+ARQUIVO_QUALIDADE_RELATIVO = "output/qualidade.json"
 # ====================================================================
 
 import json
 import os
+import shutil
 import sys
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
+from src.quality.validar import escrever_relatorio, validar_gold
+
 RAIZ = Path(__file__).resolve().parents[2]
 PASTA_SAIDA = RAIZ / "site" / "dados"
+PASTA_PARQUET = RAIZ / PASTA_PARQUET_RELATIVA
+ARQUIVO_QUALIDADE = RAIZ / ARQUIVO_QUALIDADE_RELATIVO
 
 
-def conectar_banco():
+def conectar_banco() -> Any:
     """Cria a engine do SQLAlchemy com as variaveis do .env (Supabase autohospedado via Docker)."""
     from dotenv import load_dotenv
     from sqlalchemy import create_engine
@@ -95,11 +104,11 @@ def conectar_banco():
         sys.exit(f"Variaveis ausentes no .env: {', '.join(faltando)}")
     url = URL.create("postgresql+psycopg2", username=os.getenv("DB_USER"), password=os.getenv("DB_PASSWORD"),
                      host=os.getenv("DB_HOST"), port=int(os.getenv("DB_PORT")), database=os.getenv("DB_NAME"),
-                     query={"sslmode": os.getenv("DB_SSLMODE") or "prefer"})  # prefer | require | disable
+                     query={"sslmode": os.getenv("DB_SSLMODE") or "require"})  # require | verify-full | disable
     return create_engine(url)
 
 
-def contar_camadas(engine) -> dict:
+def contar_camadas(engine: Any) -> dict[str, list[dict[str, Any]] | None]:
     """Tabelas e quantidade de linhas de cada camada (bronze, silver, gold)."""
     from sqlalchemy import text
 
@@ -119,38 +128,41 @@ def contar_camadas(engine) -> dict:
     return resultado
 
 
-def maior_ano(df: pd.DataFrame, coluna: str):
+def maior_ano(df: pd.DataFrame, coluna: str) -> int | None:
     """Maior valor de uma coluna de ano, ou None se a coluna nao existe ou esta vazia."""
     if coluna not in df or df[coluna].dropna().empty:
         return None
     return int(df[coluna].max())
 
 
-def ler_gold() -> dict:
+def ler_gold() -> dict[str, Any]:
     """Le as tabelas gold.* e os metadados que o site mostra."""
     engine = conectar_banco()
-    tabelas = {t: pd.read_sql(f"SELECT * FROM {SCHEMA_GOLD}.{t} ORDER BY {ORDEM[t]}", engine) for t in TABELAS}
-    ind, macro, criterios = tabelas["indicadores_municipio"], tabelas["contexto_macro"], tabelas["ranking_criterio"]
-    com_selic = macro.dropna(subset=["selic_meta"])
-    ultimo_mes = pd.to_datetime(com_selic["mes"]).max() if len(com_selic) else None
-    return {
-        "gerado_em": datetime.now().astimezone().isoformat(timespec="seconds"),
-        "periodos": {
-            "populacao": maior_ano(ind, "populacao_ano"),
-            "censo": ANO_CENSO,
-            "pib": maior_ano(ind, "pib_ano"),
-            "academias": maior_ano(ind, "academias_ano"),
-            "salario": maior_ano(ind, "salario_ano"),
-            "macro_ate": f"{ultimo_mes:%Y-%m}" if ultimo_mes is not None else None,
-        },
-        "versao_pesos": str(criterios["versao_pesos"].iloc[0]) if len(criterios) else None,
-        "populacao_minima_universo": POPULACAO_MINIMA,
-        "camadas": contar_camadas(engine),
-        "tabelas": tabelas,
-    }
+    try:
+        tabelas = {t: pd.read_sql(f"SELECT * FROM {SCHEMA_GOLD}.{t} ORDER BY {ORDEM[t]}", engine) for t in TABELAS}
+        ind, macro, criterios = tabelas["indicadores_municipio"], tabelas["contexto_macro"], tabelas["ranking_criterio"]
+        com_selic = macro.dropna(subset=["selic_meta"])
+        ultimo_mes = pd.to_datetime(com_selic["mes"]).max() if len(com_selic) else None
+        return {
+            "gerado_em": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "periodos": {
+                "populacao": maior_ano(ind, "populacao_ano"),
+                "censo": ANO_CENSO,
+                "pib": maior_ano(ind, "pib_ano"),
+                "academias": maior_ano(ind, "academias_ano"),
+                "salario": maior_ano(ind, "salario_ano"),
+                "macro_ate": f"{ultimo_mes:%Y-%m}" if ultimo_mes is not None else None,
+            },
+            "versao_pesos": str(criterios["versao_pesos"].iloc[0]) if len(criterios) else None,
+            "populacao_minima_universo": POPULACAO_MINIMA,
+            "camadas": contar_camadas(engine),
+            "tabelas": tabelas,
+        }
+    finally:
+        engine.dispose()
 
 
-def separar_aviso_estimativa(tabelas: dict) -> str | None:
+def separar_aviso_estimativa(tabelas: dict[str, pd.DataFrame]) -> str | None:
     """O aviso de estimativa e o mesmo texto em todas as linhas: vai uma vez para o meta.json.
 
     Na tabela fica so verdadeiro/falso (a linha tem estimativa), o que corta ~1 MB do arquivo.
@@ -189,7 +201,7 @@ def gravar_tabela(nome: str, df: pd.DataFrame, gerado_em: str) -> int:
                                                force_ascii=False))
     conteudo = {"tabela": f"{SCHEMA_GOLD}.{nome}", "gerado_em": gerado_em, "colunas": dividido["columns"]}
     # uma linha por registro: arquivo compacto e diff do git legivel
-    corpo = ",\n".join(json.dumps(l, ensure_ascii=False, separators=(",", ":")) for l in dividido["data"])
+    corpo = ",\n".join(json.dumps(ln, ensure_ascii=False, separators=(",", ":")) for ln in dividido["data"])
     texto = json.dumps(conteudo, ensure_ascii=False)[:-1] + ',"linhas":[\n' + corpo + "\n]}\n"
     caminho = PASTA_SAIDA / f"{nome}.json"
     caminho.write_text(texto, encoding="utf-8")
@@ -197,7 +209,50 @@ def gravar_tabela(nome: str, df: pd.DataFrame, gerado_em: str) -> int:
     return len(df)
 
 
-def conferir(tabelas: dict) -> None:
+def _coluna_temporal(df: pd.DataFrame) -> str | None:
+    """Escolhe a melhor coluna temporal para particionamento."""
+    for coluna in ("mes", "calculado_em", "atualizado_em"):
+        if coluna in df.columns:
+            return coluna
+    return None
+
+
+def exportar_parquet(tabelas: dict[str, pd.DataFrame]) -> dict[str, int]:
+    """Exporta cada tabela em Parquet Snappy com particoes ano/mes."""
+    try:
+        import pyarrow  # noqa: F401
+    except ImportError as erro:
+        raise RuntimeError("Parquet exige pyarrow; instale requirements.txt antes da exportacao.") from erro
+
+    if PASTA_PARQUET.exists():
+        shutil.rmtree(PASTA_PARQUET)
+    gravados: dict[str, int] = {}
+    for nome, quadro in tabelas.items():
+        preparado = preparar(quadro)
+        coluna = _coluna_temporal(preparado)
+        if coluna is None:
+            particoes = [("sem_data", "sem_data", preparado)]
+        else:
+            datas = pd.to_datetime(preparado[coluna], errors="coerce")
+            preparado = preparado.assign(
+                _particao_ano=datas.dt.strftime("%Y").fillna("sem_data"),
+                _particao_mes=datas.dt.strftime("%m").fillna("sem_data"),
+            )
+            particoes = [
+                (str(ano), str(mes), grupo.drop(columns=["_particao_ano", "_particao_mes"]))
+                for (ano, mes), grupo in preparado.groupby(["_particao_ano", "_particao_mes"], sort=True)
+            ]
+        quantidade_arquivos = 0
+        for ano, mes, grupo in particoes:
+            caminho = PASTA_PARQUET / nome / f"ano={ano}" / f"mes={mes}" / "dados.parquet"
+            caminho.parent.mkdir(parents=True, exist_ok=True)
+            grupo.to_parquet(caminho, engine="pyarrow", compression="snappy", index=False)
+            quantidade_arquivos += 1
+        gravados[nome] = quantidade_arquivos
+    return gravados
+
+
+def conferir(tabelas: dict[str, pd.DataFrame]) -> None:
     """Checagens do prd.md (secao 9) antes de publicar."""
     pesos = tabelas["ranking_criterio"]["peso"].astype(float).sum()
     assert abs(pesos - 1) < 1e-6, f"soma dos pesos = {pesos}"
@@ -214,8 +269,13 @@ def conferir(tabelas: dict) -> None:
 def main() -> None:
     print("Exportando dados do site a partir da camada gold ...")
     dados = ler_gold()
+    relatorio = validar_gold(dados["tabelas"])
+    escrever_relatorio(relatorio, ARQUIVO_QUALIDADE)
+    if relatorio["status"] != "aprovado":
+        raise RuntimeError(f"qualidade reprovada; consulte {ARQUIVO_QUALIDADE.relative_to(RAIZ)}")
     conferir(dados["tabelas"])
     aviso_estimativa = separar_aviso_estimativa(dados["tabelas"])
+    parquet = exportar_parquet(dados["tabelas"])
     PASTA_SAIDA.mkdir(parents=True, exist_ok=True)
     print("Gravando:")
     exportado = {nome: gravar_tabela(nome, df, dados["gerado_em"]) for nome, df in dados["tabelas"].items()}
@@ -230,6 +290,7 @@ def main() -> None:
         "camadas": dados["camadas"],
         "aviso_estimativa": aviso_estimativa,
         "exportado": exportado,
+        "parquet": parquet,
     }
     (PASTA_SAIDA / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("  site/dados/meta.json")
@@ -245,3 +306,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

@@ -49,8 +49,10 @@ ORIGEM_CARGA = "python"                 # cenario A (o cenario B grava 'n8n')
 TIMEOUT_PADRAO_SEGUNDOS = 60
 TENTATIVAS = 3
 ESPERA_BASE_SEGUNDOS = 2                # 2 s, 4 s, 8 s
+INTERVALO_MINIMO_API_SEGUNDOS = 0.2     # cadencia minima por processo
 USER_AGENT = "radar-expansao/0.1 (projeto academico de engenharia de dados)"
 TRAVA_EXPIRA_HORAS = 2                  # trava esquecida por processo morto expira
+TRAVA_HEARTBEAT_SEGUNDOS = 60           # renova a trava enquanto a rodada executa
 FUSO = "America/Sao_Paulo"
 # ====================================================================
 
@@ -58,6 +60,7 @@ import argparse
 import logging
 import os
 import sys
+import threading
 import time
 import uuid
 from datetime import date, datetime
@@ -65,6 +68,7 @@ from datetime import date, datetime
 import psycopg2
 import requests
 from dotenv import load_dotenv
+from psycopg2.extensions import connection
 from psycopg2.extras import Json
 
 load_dotenv()  # credenciais vem do .env, nunca do codigo
@@ -73,14 +77,42 @@ log = logging.getLogger("radar.ingestao")
 
 _sessao = requests.Session()
 _sessao.headers.update({"User-Agent": USER_AGENT, "Accept": "application/json"})
+_RATE_LOCK = threading.Lock()
+_ULTIMA_CHAMADA_API = 0.0
 
 
 class ErroAPI(Exception):
-    """Falha numa chamada de API que pode ser tentada de novo (timeout, 5xx, resposta invalida)."""
+    """Falha numa chamada de API que pode ser tentada de novo."""
+
+    def __init__(self, mensagem: str, espera: float | None = None):
+        super().__init__(mensagem)
+        self.espera = espera
 
 
 class ErroDefinitivo(ErroAPI):
     """Falha que nao adianta repetir (ex.: HTTP 400)."""
+
+
+def _respeitar_rate_limit() -> None:
+    """Mantem uma cadencia minima entre chamadas externas do processo."""
+    global _ULTIMA_CHAMADA_API
+    with _RATE_LOCK:
+        agora = time.monotonic()
+        espera = INTERVALO_MINIMO_API_SEGUNDOS - (agora - _ULTIMA_CHAMADA_API)
+        if espera > 0:
+            time.sleep(espera)
+        _ULTIMA_CHAMADA_API = time.monotonic()
+
+
+def _retry_after(resposta: requests.Response) -> float | None:
+    """Le Retry-After em segundos quando o servidor fornece a orientacao."""
+    valor = resposta.headers.get("Retry-After")
+    if not valor:
+        return None
+    try:
+        return max(0.0, min(float(valor), 300.0))
+    except ValueError:
+        return None
 
 
 # --------------------------------------------------------------------------- log
@@ -97,7 +129,7 @@ def configurar_log() -> None:
 
 
 # --------------------------------------------------------------------------- banco
-def conectar():
+def conectar() -> connection:
     """Abre a conexao com o Postgres usando as variaveis DB_* do .env (autocommit ligado)."""
     if not os.getenv("DB_USER"):
         raise RuntimeError("Variaveis do banco ausentes: crie o .env a partir do .env.example.")
@@ -107,7 +139,7 @@ def conectar():
         dbname=os.getenv("DB_NAME", "postgres"),
         user=os.getenv("DB_USER"),
         password=os.getenv("DB_PASSWORD"),
-        sslmode=os.getenv("DB_SSLMODE", "prefer"),
+        sslmode=os.getenv("DB_SSLMODE", "require"),
         connect_timeout=15,
         application_name="radar-ingestao",
         options=f"-c timezone={FUSO}",
@@ -119,34 +151,36 @@ def conectar():
 
 # --------------------------------------------------------------------------- HTTP
 def buscar_json(url: str, params: dict | None = None,
-                timeout: int = TIMEOUT_PADRAO_SEGUNDOS, aceitar_sem_conteudo: bool = False):
-    """GET com tentativas e backoff. Devolve (status, dados, url_final).
-
-    Com aceitar_sem_conteudo=True, 404 e 304 voltam como (status, None, url) para quem chamou decidir:
-    no BCB, 404 significa "nada novo" e 304 vazio e um comportamento do servidor para certas URLs.
-    """
-    ultimo_erro = None
+                timeout: int = TIMEOUT_PADRAO_SEGUNDOS, aceitar_sem_conteudo: bool = False,
+                capturar_texto: list[str] | None = None) -> tuple[int, object | None, str]:
+    """GET com timeout, rate limit, retry HTTP e validacao basica de resposta."""
+    ultimo_erro: Exception | None = None
     for tentativa in range(1, TENTATIVAS + 1):
         try:
+            _respeitar_rate_limit()
             resposta = _sessao.get(url, params=params, timeout=timeout)
+            if capturar_texto is not None:
+                capturar_texto.append(resposta.text)
             if resposta.status_code in (304, 404) and aceitar_sem_conteudo:
                 return resposta.status_code, None, resposta.url
             if resposta.status_code >= 500 or resposta.status_code == 429:
-                raise ErroAPI(f"HTTP {resposta.status_code}")
+                raise ErroAPI(f"HTTP {resposta.status_code}", _retry_after(resposta))
             if resposta.status_code != 200:
                 raise ErroDefinitivo(f"HTTP {resposta.status_code}: {resposta.text[:200]}")
-            # o BCB pode devolver HTML com status 200 quando o codigo nao existe
             tipo = resposta.headers.get("content-type", "")
             if "json" not in tipo.lower():
                 raise ErroAPI(f"content-type inesperado: {tipo or 'vazio'}")
-            return resposta.status_code, resposta.json(), resposta.url
+            dados = resposta.json()
+            if not isinstance(dados, (dict, list)):
+                raise ErroAPI("corpo JSON deve ser objeto ou lista")
+            return resposta.status_code, dados, resposta.url
         except ErroDefinitivo:
             raise
         except (requests.Timeout, requests.ConnectionError, ErroAPI, ValueError) as erro:
             ultimo_erro = erro
             if tentativa < TENTATIVAS:
-                espera = ESPERA_BASE_SEGUNDOS * 2 ** (tentativa - 1)
-                log.warning("  tentativa %d/%d falhou (%s); nova tentativa em %d s",
+                espera = getattr(erro, "espera", None) or ESPERA_BASE_SEGUNDOS * 2 ** (tentativa - 1)
+                log.warning("  tentativa %d/%d falhou (%s); nova tentativa em %.1f s",
                             tentativa, TENTATIVAS, erro, espera)
                 time.sleep(espera)
     raise ErroAPI(f"falhou apos {TENTATIVAS} tentativas: {ultimo_erro}")
@@ -161,7 +195,7 @@ def data_ibge(texto: str | None) -> date | None:
 class Execucao:
     """Linha de bronze.execucao para um recurso. Uso: with Execucao(...) as ex: ..."""
 
-    def __init__(self, conn, rodada_id: str, recurso: str, modo: str, disparado_por: str):
+    def __init__(self, conn: connection, rodada_id: str, recurso: str, modo: str, disparado_por: str):
         self.conn = conn
         self.rodada_id = rodada_id
         self.recurso = recurso
@@ -210,18 +244,19 @@ class Execucao:
         return False  # nao engole o erro: quem chamou decide se segue
 
     def gravar(self, fonte: str, endpoint: str, parametros: dict, url: str, lote: str,
-               http_status: int, payload, modificacao: date | None = None) -> bool:
-        """Grava a resposta como veio. Devolve True se era nova; False se ja existia (mesmo hash)."""
+               http_status: int, payload, modificacao: date | None = None,
+               payload_original: str | None = None) -> bool:
+        """Grava payload estruturado e a resposta textual original quando disponivel."""
         with self.conn.cursor() as cur:
             cur.execute(
                 """INSERT INTO bronze.api_resposta
                        (origem_carga, fonte, recurso, endpoint, parametros, url, lote,
-                        modificacao_fonte, http_status, payload, execucao_id)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        modificacao_fonte, http_status, payload, payload_original, execucao_id)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                    ON CONFLICT ON CONSTRAINT uq_api_resposta DO NOTHING
                    RETURNING resposta_id""",
                 (ORIGEM_CARGA, fonte, self.recurso, endpoint, Json(parametros), url, lote,
-                 modificacao, http_status, Json(payload), self.execucao_id),
+                 modificacao, http_status, Json(payload), payload_original, self.execucao_id),
             )
             nova = cur.fetchone() is not None
         if nova:
@@ -277,12 +312,42 @@ def soltar_trava(conn, rodada_id: str) -> None:
         )
 
 
+
+
+def renovar_trava(conn, rodada_id: str, origem: str = ORIGEM_CARGA) -> bool:
+    """Renova a trava somente se ela ainda pertence a esta rodada."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """UPDATE bronze.trava_carga SET desde = now()
+               WHERE trava_id = 1 AND em_uso_por = %s AND rodada_id = %s
+               RETURNING trava_id""",
+            (origem, rodada_id),
+        )
+        return cur.fetchone() is not None
+
+
+def trava_da_rodada(conn, rodada_id: str, origem: str = ORIGEM_CARGA) -> bool:
+    """Confirma que a rodada externa ainda possui uma trava vigente."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """SELECT 1 FROM bronze.trava_carga
+                WHERE trava_id = 1 AND em_uso_por = %s AND rodada_id = %s
+                  AND desde >= now() - make_interval(hours => %s)""",
+            (origem, rodada_id, TRAVA_EXPIRA_HORAS),
+        )
+        return cur.fetchone() is not None
 # --------------------------------------------------------------------------- rodada
 def executar_rodada(modo: str, etapas: list, disparado_por: str = "manual") -> int:
-    """Roda as etapas (funcoes carregar) sob a trava. Devolve 0 se tudo ok, 1 se houve erro."""
+    """Roda as etapas sob a trava local ou sob uma trava externa do disparador."""
     conn = conectar()
-    rodada_id = str(uuid.uuid4())
-    if not pegar_trava(conn, rodada_id):
+    trava_externa = os.getenv("RADAR_TRAVA_EXTERNA") == "1"
+    rodada_id = os.getenv("RADAR_TRAVA_RODADA_ID") or str(uuid.uuid4())
+    if trava_externa:
+        if not trava_da_rodada(conn, rodada_id):
+            log.error("A trava externa da rodada %s nao esta vigente.", rodada_id)
+            conn.close()
+            return 1
+    elif not pegar_trava(conn, rodada_id):
         with conn.cursor() as cur:
             cur.execute(
                 """INSERT INTO bronze.execucao (rodada_id, origem_carga, disparado_por, modo, recurso,
@@ -301,11 +366,12 @@ def executar_rodada(modo: str, etapas: list, disparado_por: str = "manual") -> i
         for etapa in etapas:
             try:
                 etapa(conn, rodada_id, modo, disparado_por)
-            except Exception:  # uma fonte com erro nao impede as outras
+            except Exception:
                 houve_erro = True
                 log.exception("Etapa %s falhou", etapa.__module__)
     finally:
-        soltar_trava(conn, rodada_id)
+        if not trava_externa:
+            soltar_trava(conn, rodada_id)
         imprimir_resumo(conn, rodada_id)
         conn.close()
     return 1 if houve_erro else 0

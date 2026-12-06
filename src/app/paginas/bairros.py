@@ -35,8 +35,6 @@
 #                              segundos (o status da fila), sem recarregar tudo
 #   3. busca sem acento     -> unicodedata tira os acentos do nome e do texto
 #                              digitado antes de comparar
-#   4. dados ficticios      -> enquanto o banco nao tem as tabelas, a pagina
-#                              simula a fila e o resultado (DADOS_FICTICIOS)
 #
 # INSTALACAO: pip install -r requirements.txt
 # COMO RODAR: streamlit run src/app/app.py  (menu "Bairros")
@@ -44,7 +42,7 @@
 # =============================================================================
 
 # ============================== CONFIG ==============================
-DADOS_FICTICIOS = False          # True so para testar o visual sem o banco
+# O resultado real vem exclusivamente da API REST da gold.
 VIEWS = {"resumo": "bairro_resumo", "ranking": "bairro_ranking", "setor": "bairro_setor",
          "academia": "bairro_academia", "pedido": "bairro_pedido"}
 FUNCAO_PEDIDO = "pedir_bairros"
@@ -79,7 +77,6 @@ MENSAGENS_PEDIDO = {   # status devolvido por gold.pedir_bairros
 
 import json
 import unicodedata
-from datetime import datetime
 
 import numpy as np
 import pandas as pd
@@ -172,7 +169,7 @@ def _setores_api(municipio_id: int) -> pd.DataFrame:
 
 def setores(municipio_id: int) -> pd.DataFrame:
     """Contorno dos setores censitarios da cidade."""
-    return ficticio_resultado(municipio_id)["setor"] if DADOS_FICTICIOS else _setores_api(municipio_id)
+    return _setores_api(municipio_id)
 
 
 @st.cache_data(ttl=VALIDADE_CACHE_SEGUNDOS, show_spinner=False)
@@ -183,26 +180,22 @@ def _prontas_api() -> list[int]:
 
 def resultado(municipio_id: int) -> dict:
     """{'resumo': dict | None, 'ranking', 'setor', 'academia': DataFrames} da cidade."""
-    return ficticio_resultado(municipio_id) if DADOS_FICTICIOS else _resultado_api(municipio_id)
+    return _resultado_api(municipio_id)
 
 
 def cidades_prontas() -> list[int]:
     """Cidades que ja tem resultado (para a lista inicial)."""
-    return sorted(ficticio_prontas()) if DADOS_FICTICIOS else _prontas_api()
+    return _prontas_api()
 
 
 def pedido_atual(municipio_id: int) -> dict | None:
     """Ultimo pedido da cidade em gold.bairro_pedido (sem cache: e o que muda)."""
-    if DADOS_FICTICIOS:
-        return ficticio_pedido(municipio_id)
     df = ler_view("pedido", {"cod_municipio": f"eq.{municipio_id}"})
     return df.iloc[0].to_dict() if not df.empty else None
 
 
 def pedir(municipio_id: int) -> dict:
     """Chama gold.pedir_bairros: {status, pedido_id, posicao_fila, estimativa_s, mensagem}."""
-    if DADOS_FICTICIOS:
-        return ficticio_pedir(municipio_id)
     url, cabecalhos = conexao()
     resposta = requests.post(f"{url}/rest/v1/rpc/{FUNCAO_PEDIDO}", json={"cod_municipio": municipio_id},
                              headers={**cabecalhos, "Content-Profile": "gold", "Content-Type": "application/json"},
@@ -220,95 +213,6 @@ def limpar_cache() -> None:
     _setores_api.clear()
 
 
-# ------------------------------------------------------------------ dados ficticios (provisorio)
-# Mesmo formato das views da gold; somem quando DADOS_FICTICIOS = False.
-
-def ficticio_prontas() -> set:
-    """As 5 recomendadas + Bauru ja calculadas, como no contrato."""
-    iniciais = {CIDADE_PADRAO, *dados.recomendadas()["municipio_id"].astype(int)}
-    return st.session_state.setdefault("bairros_ficticio_prontas", iniciais)
-
-
-def ficticio_resultado(municipio_id: int) -> dict:
-    """Resultado inventado (sorteado a partir do codigo; codigo impar = concorrencia pendente)."""
-    if municipio_id not in ficticio_prontas():
-        return {"resumo": None}
-    cidade = dados.municipios_completos().set_index("municipio_id").loc[municipio_id]
-    sorteio = np.random.default_rng(municipio_id)
-    concorrencia = "pendente" if municipio_id % 2 else "ok"
-    ranking, setores, academias = [], [], []
-    for escala, quantidade in (("ibge", 12), ("popular", 9)):
-        for i in range(quantidade):
-            lat, lon = (float(cidade["latitude"] + sorteio.normal(0, 0.02)),
-                        float(cidade["longitude"] + sorteio.normal(0, 0.02)))
-            lado = 0.006 + 0.004 * sorteio.random()
-            quadrado = [[lon - lado, lat - lado], [lon + lado, lat - lado], [lon + lado, lat + lado],
-                        [lon - lado, lat + lado], [lon - lado, lat - lado]]
-            populacao = float(sorteio.integers(1_000, 60_000 if escala == "ibge" else 14_000))
-            acad = int(sorteio.integers(0, 30))
-            ranking.append({
-                "cod_municipio": municipio_id, "escala": escala, "unidade_id": f"{escala}{i}",
-                "unidade_nome": f"{'Bacia' if escala == 'ibge' else 'Vila'} fictícia {i + 1}",
-                "elegivel": populacao >= POPULACAO_MINIMA_PADRAO, "posicao": None,
-                "setores": int(sorteio.integers(5, 60)), "populacao": populacao,
-                "pop_20_59": round(populacao * 0.57, 1), "renda_media_resp": float(sorteio.integers(1_800, 9_000)),
-                "massa_renda_km2": float(sorteio.integers(2, 60)) * 1e6, "acad_raio": acad,
-                "pop_raio": int(populacao * 1.4), "acad_raio_10k": round(acad / populacao * 1e4, 3),
-                "dist_centro_km": round(float(np.hypot(lat - cidade["latitude"], lon - cidade["longitude"]) * 111), 3),
-                **{n: float(sorteio.integers(5, 100)) for n in NOTAS}, "nota_final": None, "frase": None,
-                "concorrencia": concorrencia, "lat": lat, "lon": lon,
-                "geojson": {"type": "Polygon", "coordinates": [quadrado]} if escala == "ibge" else None,
-                "processado_em": "2026-11-27T03:00:00-03:00",
-            })
-            if escala == "ibge":
-                setores.append({"cod_municipio": municipio_id, "cd_setor": f"{municipio_id}{i:08d}",
-                                "geojson": {"type": "Polygon", "coordinates": [quadrado]}})
-    for _ in range(25 if concorrencia == "ok" else 0):
-        academias.append({"cod_municipio": municipio_id, "lat": float(cidade["latitude"] + sorteio.normal(0, 0.02)),
-                          "lon": float(cidade["longitude"] + sorteio.normal(0, 0.02)),
-                          "nivel_geocod": "cep", "localidade": None})
-    ranking = pd.DataFrame(ranking)
-    for escala in ESCALAS:
-        el = ranking[(ranking["escala"] == escala) & ranking["elegivel"]].copy()
-        if concorrencia == "pendente":
-            el["nota_espaco"] = np.nan
-        el["nota_final"] = el[list(NOTAS)].mean(axis=1).round(1)
-        el["posicao"] = el["nota_final"].rank(ascending=False, method="first").astype(int)
-        el["frase"] = "forte em público de 20 a 59 anos; fraco em renda do responsável"
-        for coluna in ("nota_espaco", "nota_final", "posicao", "frase"):
-            ranking.loc[el.index, coluna] = el[coluna]
-    resumo = {"cod_municipio": municipio_id, "municipio_nome": cidade["municipio_nome"], "uf_sigla": cidade["uf_sigla"],
-              "processado_em": "2026-11-27T03:00:00-03:00", "duracao_s": 150, "concorrencia": concorrencia,
-              "data_base_cnpj": "2026-11" if concorrencia == "ok" else None, "academias_base": len(academias) + 3,
-              "academias_geocodificadas": len(academias),
-              "pesos": {"mercado": 0.3, "renda": 0.25, "espaco": 0.3, "densidade": 0.15} if concorrencia == "ok"
-              else {"mercado": 0.43, "renda": 0.36, "densidade": 0.21},
-              "parametros": {"raio_km": 1.5, "pop_min": 5000, "versao": "ficticio"}}
-    return {"resumo": resumo, "ranking": ranking, "setor": pd.DataFrame(setores), "academia": pd.DataFrame(academias)}
-
-
-def ficticio_pedido(municipio_id: int) -> dict | None:
-    """Simula o worker: 15 s pendente, 30 s processando, depois pronto."""
-    pedido = st.session_state.get("bairros_ficticio_fila", {}).get(municipio_id)
-    if not pedido:
-        return None
-    idade = (datetime.now() - pedido["pedido_em"]).total_seconds()
-    if idade > 45:
-        ficticio_prontas().add(municipio_id)
-        return {**pedido, "status": "pronto", "posicao_fila": None, "estimativa_s": None}
-    if idade > 15:
-        return {**pedido, "status": "processando", "posicao_fila": None, "estimativa_s": int(45 - idade)}
-    return {**pedido, "status": "pendente", "posicao_fila": 1, "estimativa_s": int(45 - idade)}
-
-
-def ficticio_pedir(municipio_id: int) -> dict:
-    """Enfileira o pedido inventado (sem duplicar)."""
-    fila = st.session_state.setdefault("bairros_ficticio_fila", {})
-    fila.setdefault(municipio_id, {"id": len(fila) + 1, "cod_municipio": municipio_id, "pedido_em": datetime.now()})
-    return {"status": "pendente", "pedido_id": fila[municipio_id]["id"], "posicao_fila": 1, "estimativa_s": 45,
-            "mensagem": "pedido registrado"}
-
-
 # ------------------------------------------------------------------ pagina
 
 st.title("Bairros")
@@ -316,10 +220,7 @@ st.caption(
     "Dentro de uma cidade, quais bairros juntam mais público com renda e menos academias por perto. "
     "O resultado de cada cidade é calculado uma vez, sob demanda, e fica guardado."
 )
-if DADOS_FICTICIOS:
-    st.warning("**Dados fictícios de teste.** Esta página ainda não está ligada ao banco: nomes, números e a fila "
-               "são simulados para conferir o visual e o fluxo.", icon=":material/science:")
-elif conexao() is None:
+if conexao() is None:
     st.info("O cálculo de bairros sob demanda precisa da conexão com a API da camada gold, que não está "
             "disponível agora (o dashboard está usando a cópia de contingência). Tente de novo mais tarde.",
             icon=":material/cloud_off:")

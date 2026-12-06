@@ -5,10 +5,12 @@ mesma trava (`bronze.trava_carga`) e a mesma transformação (`src/transformacao
 
 | Arquivo | Workflow | O que faz |
 |---|---|---|
-| `radar-expansao-cenario-a.json` | **Radar · Cenário A** | Segunda às 06:00: `GET /saude` do container de ETL → `POST /rodar/cenario-a` (carga incremental em Python + silver/gold). 200 = sucesso; 409 (trava ou container ocupado) e erros ficam registrados em `bronze.execucao`, e só o erro marca a execução como falha |
+| `radar-expansao-cenario-a.json` | **Radar · Cenário A** | Segunda às 06:00: `GET /saude` do container de ETL → `POST /rodar/cenario-a`, **assíncrono** (202 + `job_id`) → `GET /job/<id>` a cada 30 s, até ~60 min, buscando o resultado da carga incremental em Python + silver/gold. 200 = sucesso; 409 (trava ou container ocupado), erros e tempo esgotado ficam registrados em `bronze.execucao`, e só o erro marca a execução como falha |
+| `radar-expansao-cenario-a-diario.json` | **Radar · Cenário A · diário** | Todos os dias às 05:00: mesmo fluxo do semanal, mas `POST /rodar/cenario-a-diario` (síncrono, ~1 min): só a fonte BCB (Selic/dólar diários + IPCA mensal) + transformação silver/gold, para a janela de 30 dias não congelar e a gold ficar sempre fresca (spec seção 7) |
+| `radar-expansao-cenario-a-erro.json` | **Radar · Cenário A · erro** | *Error workflow* dos dois workflows do A: registra a falha em `bronze.execucao` (`recurso = 'alerta_falha'`) e notifica num webhook Slack/Discord, se configurado. **Não solta a trava** — ela é do container, renovada por heartbeat |
 | `radar-expansao-cenario-b.json` | **Radar · Cenário B** | O próprio n8n chama o IBGE e o BCB: pega a trava (`em_uso_por = 'n8n'`), lê o último período salvo, monta as chamadas (ano × UF), grava cada JSON com `origem_carga = 'n8n'`, fecha `bronze.execucao`, chama `POST /rodar/transformar` se houve resposta nova e solta a trava. Agenda de segunda 07:00, **desligada** (workflow inativo) |
-| `radar-expansao-cenario-b-grava-resposta.json` | **Radar · Cenário B · grava resposta** | Sub-workflow: um GET com 3 tentativas, validação do JSON e `INSERT` em `bronze.api_resposta` (`ON CONFLICT DO NOTHING`). Não salva as execuções bem-sucedidas, para não guardar os JSON |
-| `radar-expansao-cenario-b-erro.json` | **Radar · Cenário B · erro** | *Error workflow* do cenário B: se a execução agendada quebrar no meio, solta a trava e fecha as execuções abertas com `status = 'erro'` |
+| `radar-expansao-cenario-b-grava-resposta.json` | **Radar · Cenário B · grava resposta** | Sub-workflow: renova a trava (lease, `desde = now()`), um GET com 3 tentativas, validação do JSON e `INSERT` em `bronze.api_resposta` (`ON CONFLICT DO NOTHING`). Não salva as execuções bem-sucedidas, para não guardar os JSON |
+| `radar-expansao-cenario-b-erro.json` | **Radar · Cenário B · erro** | *Error workflow* do cenário B: se a execução agendada quebrar no meio, solta a trava, fecha as execuções abertas com `status = 'erro'` e notifica no mesmo webhook do cenário A, se configurado |
 
 ## Pré-requisitos
 
@@ -23,26 +25,33 @@ mesma trava (`bronze.trava_carga`) e a mesma transformação (`src/transformacao
 ## Importar
 
 1. **Workflows → Import from File**, nesta ordem: `…-cenario-b-grava-resposta.json`, `…-cenario-b-erro.json`,
-   `…-cenario-a.json` e `…-cenario-b.json`.
-2. Em cada nó Postgres e nos nós HTTP que chamam o container (`Dispara cenário A`, `Transforma (radar-etl)`), escolha a
-   credencial correspondente (os arquivos trazem só o nome, nunca o segredo).
+   `…-cenario-a-erro.json`, `…-cenario-a.json`, `…-cenario-a-diario.json` e `…-cenario-b.json`.
+2. Em cada nó Postgres e nos nós HTTP que chamam o container (`Dispara cenário A`, `Consulta o job`, `Dispara job diário`,
+   `Transforma (radar-etl)`), escolha a credencial correspondente (os arquivos trazem só o nome, nunca o segredo).
 3. No **Radar · Cenário B**:
    - nó **Grava cada resposta** → escolha o workflow **Radar · Cenário B · grava resposta** (no arquivo está o marcador
      `ID_DO_SUBWORKFLOW_GRAVAR`);
    - **Settings → Error workflow** → **Radar · Cenário B · erro** (marcador `ID_DO_WORKFLOW_DE_ERRO`).
-4. **Publique (ative)** o **Radar · Cenário B · grava resposta** e o **Radar · Cenário B · erro**: no n8n 2.x um
-   workflow só pode chamar sub-workflows publicados. Nenhum dos dois tem agenda; só rodam quando o cenário B os chama.
-5. Ative o **Radar · Cenário A** (agenda de segunda 06:00, fuso `America/Sao_Paulo`). Deixe o **Radar · Cenário B** inativo e
-   rode-o pelo botão *Execute workflow*; para agendá-lo, basta ativá-lo (segunda 07:00, uma hora depois do A).
+4. Nos dois workflows do A (**semanal e diário**): **Settings → Error workflow** → **Radar · Cenário A · erro**.
+5. **Canal de alerta (opcional, recomendado):** nos nós *Monta o alerta* dos dois workflows de erro, troque o marcador
+   `<URL_DO_WEBHOOK_DE_ALERTA>` pela URL do webhook (Slack ou Discord) criada pelo squad **dentro do n8n** — a URL não vai
+   para o repositório. Sem canal configurado, a falha fica só registrada em `bronze.execucao`.
+6. **Publique (ative)** o **Radar · Cenário B · grava resposta** e os dois workflows de erro: no n8n 2.x um
+   workflow só pode chamar sub-workflows publicados. Nenhum deles tem agenda; só rodam quando chamados.
+7. Ative o **Radar · Cenário A** (segunda 06:00) e o **Radar · Cenário A · diário** (todos os dias 05:00), fuso
+   `America/Sao_Paulo`. Deixe o **Radar · Cenário B** inativo e rode-o pelo botão *Execute workflow*; para agendá-lo,
+   basta ativá-lo (segunda 07:00, uma hora depois do A).
 
 ## Estado no servidor do projeto
 
 | Workflow | Situação |
 |---|---|
-| Radar · Cenário A | **ativo** — rotina oficial, segunda 06:00 (America/Sao_Paulo) |
+| Radar · Cenário A | **ativo** — rotina oficial, segunda 06:00 (America/Sao_Paulo); reimportar a versão assíncrona (v0.15) |
+| Radar · Cenário A · diário | **a importar/ativar** — novo na v0.15, todos os dias 05:00 |
+| Radar · Cenário A · erro | **a importar** — novo na v0.15; atribuir como error workflow do A semanal e diário |
 | Radar · Cenário B | **inativo** — demonstração e comparação, roda manual |
-| Radar · Cenário B · grava resposta | publicado (chamado só pelo cenário B) |
-| Radar · Cenário B · erro | publicado (*error workflow* do cenário B) |
+| Radar · Cenário B · grava resposta | publicado (chamado só pelo cenário B); reimportar a versão com renovação de trava (v0.15) |
+| Radar · Cenário B · erro | publicado (*error workflow* do cenário B); reimportar a versão com notificação (v0.15) |
 
 ## Parâmetros do cenário B (nó **Config**)
 

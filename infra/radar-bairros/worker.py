@@ -103,7 +103,7 @@ def pegar_pedido(conn):
 
 def resumo_erro(saida: str) -> str:
     """Ultimas linhas uteis da saida, sem nada que pareca segredo."""
-    texto = " | ".join(l.strip() for l in saida.strip().splitlines()[-5:] if l.strip())
+    texto = " | ".join(ln.strip() for ln in saida.strip().splitlines()[-5:] if ln.strip())
     texto = re.sub(r"(password|senha|token|key)\S*", "[omitido]", texto, flags=re.I)
     return texto[-TAMANHO_ERRO_RESUMO:] or "sem saida"
 

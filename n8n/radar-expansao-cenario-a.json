@@ -11,8 +11,8 @@
         -260
       ],
       "parameters": {
-        "content": "## Radar · Cenário A\nO n8n **agenda e dispara**; quem chama o IBGE e o BCB e grava na bronze é o Python do container de ETL (`origem_carga = 'python'`).\n\n1. Segunda às 06:00 (America/Sao_Paulo)\n2. `GET /saude` do container (livre/ocupado)\n3. `POST /rodar/cenario-a` com o header da credencial **Radar · X-Radar-Token**: carga incremental + silver/gold, com a trava do banco\n4. 200 = sucesso · 409 = trava/ocupado (registrado, sem erro) · resto = registrado em `bronze.execucao` e a execução falha",
-        "height": 260,
+        "content": "## Radar · Cenário A\nO n8n **agenda e dispara**; quem chama o IBGE e o BCB e grava na bronze é o Python do container de ETL (`origem_carga = 'python'`).\n\n1. Segunda às 06:00 (America/Sao_Paulo)\n2. `GET /saude` do container (livre/ocupado)\n3. `POST /rodar/cenario-a` com a credencial **Radar · X-Radar-Token**: resposta **assíncrona** — 202 + `job_id` na hora; a carga roda no container com a trava do banco (lease renovado a cada 60 s)\n4. `GET /job/<id>` a cada 30 s, até 120 vezes (~60 min): `estado = concluido` traz o resultado real do job\n5. 200 = sucesso · 409 = trava/ocupado (registrado, sem erro) · resto ou tempo esgotado = registrado em `bronze.execucao` e a execução falha",
+        "height": 320,
         "width": 560,
         "color": 7
       }
@@ -112,7 +112,7 @@
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
-          "timeout": 900000,
+          "timeout": 30000,
           "response": {
             "response": {
               "fullResponse": true,
@@ -135,8 +135,8 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        680,
-        -100
+        1560,
+        -140
       ],
       "parameters": {
         "rules": {
@@ -180,8 +180,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        900,
-        -200
+        1780,
+        -240
       ],
       "parameters": {
         "jsCode": "const r = $json.body ?? {};\nreturn [{ json: {\n  status: r.status,\n  resultado_carga: r.resultado_carga,\n  recursos: (r.bronze ?? []).length,\n  respostas_novas: (r.bronze ?? []).reduce((s, b) => s + (b.respostas_novas ?? 0), 0),\n  etapas: (r.etapas ?? []).map(e => `${e.comando}: saida ${e.codigo_saida} em ${e.duracao_s} s`),\n  duracao_s: r.duracao_s,\n  commit: r.commit,\n  log: r.log,\n} }];\n"
@@ -280,6 +280,191 @@
       "parameters": {
         "errorMessage": "={{ 'Cenário A falhou: ' + $json.mensagem }}"
       }
+    },
+    {
+      "id": "4ceecaa2-3ff7-4450-ab87-c3e6f60c4cf9",
+      "name": "Disparo aceito?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        680,
+        -100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b74f7309-1ea2-4c70-8ef6-3d744eacf51b",
+              "leftValue": "={{ $json.statusCode }}",
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              },
+              "rightValue": 202
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "7743526e-181a-414a-8203-0a34407731f8",
+      "name": "Consulta o job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueErrorOutput",
+      "position": [
+        900,
+        -40
+      ],
+      "parameters": {
+        "url": "=http://radar-etl:9000/job/{{ $('Dispara cenário A').item.json.body.job_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CREDENCIAL_TOKEN",
+          "name": "Radar · X-Radar-Token"
+        }
+      }
+    },
+    {
+      "id": "d2973657-b865-4a3f-88a2-6e575ff26e78",
+      "name": "Job concluído?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        -40
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "754bf03f-839d-49cd-aa90-342dfd843b0b",
+              "leftValue": "={{ $json.statusCode }}",
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              },
+              "rightValue": 200
+            },
+            {
+              "id": "6d903b3a-ae8a-44fd-8cc4-0833cac357e3",
+              "leftValue": "={{ $json.body.estado }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "concluido"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "3c42cbea-50b1-4ea6-8f69-c71a4c1843a6",
+      "name": "Resultado do job",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        -140
+      ],
+      "parameters": {
+        "jsCode": "// Desembrulha o resultado real do job assincrono para o mesmo caminho do contrato antigo\nconst r = $json.body?.resultado ?? {};\nreturn [{ json: {\n  statusCode: r.codigo_http ?? 500,\n  body: r.corpo ?? { status: 'erro', motivo: 'job concluido sem resultado no registro do disparador' },\n} }];\n"
+      }
+    },
+    {
+      "id": "0b6206d2-5a95-4734-ba88-8161fec42347",
+      "name": "Esgotou as tentativas?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        220
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "bb6e44bd-57d5-47c6-b044-e9f595dab1ec",
+              "leftValue": "={{ $runIndex }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              },
+              "rightValue": 119
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "f3e469d6-72e3-49b3-bd5e-da7cc99fcc5f",
+      "name": "Espera 30 s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        900,
+        340
+      ],
+      "webhookId": "8c40ed56-dc88-4b99-8ca8-6a4a5d8f24e7",
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 30,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "91a3ff9d-d4f7-4881-ac17-b03bc80e0968",
+      "name": "Tempo esgotado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        320
+      ],
+      "parameters": {
+        "jsCode": "// 120 consultas de 30 s (~60 min) sem 'concluido': registra erro; o job pode\n// seguir no container — conferir o log indicado em /logs antes de novo disparo.\nreturn [{ json: {\n  status: 'erro',\n  mensagem: 'n8n: job assincrono nao concluiu em ~60 min (120 consultas de 30 s); confira o log do container radar-etl',\n  http: null,\n} }];\n"
+      }
     }
   ],
   "connections": {
@@ -334,7 +519,7 @@
       "main": [
         [
           {
-            "node": "Resultado",
+            "node": "Disparo aceito?",
             "type": "main",
             "index": 0
           }
@@ -400,6 +585,111 @@
         [
           {
             "node": "Falha do cenário A",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Disparo aceito?": {
+      "main": [
+        [
+          {
+            "node": "Consulta o job",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Monta o registro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consulta o job": {
+      "main": [
+        [
+          {
+            "node": "Job concluído?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Job concluído?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Job concluído?": {
+      "main": [
+        [
+          {
+            "node": "Resultado do job",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Esgotou as tentativas?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resultado do job": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esgotou as tentativas?": {
+      "main": [
+        [
+          {
+            "node": "Tempo esgotado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Espera 30 s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Espera 30 s": {
+      "main": [
+        [
+          {
+            "node": "Consulta o job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tempo esgotado": {
+      "main": [
+        [
+          {
+            "node": "Registra em bronze.execucao",
             "type": "main",
             "index": 0
           }

@@ -26,7 +26,7 @@
 | `infra/` | Modelos de configuração da infraestrutura (Supabase e n8n via Docker), SQL inicial de schemas/papéis e script de backup — só com marcadores `<...>` | `.env` real, senhas, tokens, IP, nome de máquina ou domínio |
 | `docs/` | Guias (`instalacao.md`), divisão de tarefas (`responsabilidades.md`) e prints em `docs/img/` | Detalhes do servidor do squad |
 | `docs/img/` | Prints do dashboard e da execução do n8n | — |
-| raiz | `README.md`, `requirements.txt`, `.env.example`, `.gitignore` | `.env`, `.venv/`, `__pycache__/`, dados locais |
+| raiz | `README.md`, `LICENSE`, `requirements.txt`, `requirements.lock`, `requirements-dev.txt`, `ruff.toml`, `Makefile`, `run.sh`, `run.ps1`, `.env.example`, `.gitignore` | `.env`, `.venv/`, `__pycache__/`, dados locais |
 
 ## 3. Convenções de nomes
 

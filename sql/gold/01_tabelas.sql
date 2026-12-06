@@ -101,7 +101,24 @@ INSERT INTO gold.parametro_ranking (parametro, valor, descricao, versao_pesos) V
     ('semaforo_limiar_dolar_12m_pct', 10,
      'Semaforo: alta da media do dolar em 12 meses acima da qual o sinal de cambio e vermelho (%)', 'prd-v0.6'),
     ('semaforo_meses_tendencia_ipca', 3,
-     'Semaforo: IPCA 12m comparado com o de N meses antes para dizer se esta desacelerando', 'prd-v0.6')
+     'Semaforo: IPCA 12m comparado com o de N meses antes para dizer se esta desacelerando', 'prd-v0.6'),
+    ('idade_maxima_gold_dias', 3,
+     'Sentinela de idade: idade maxima (dias) da gold antes do dashboard alertar que o pipeline pode estar parado; o job diario a mantem em ~1 dia',
+     'prd-v0.8'),
+    ('persistencia_janela_curta_dias', 30,
+     'Persistencia: janela curta (dias corridos) das series diarias, ate a data de referencia', 'prd-v0.8'),
+    ('persistencia_janela_longa_dias', 365,
+     'Persistencia: janela longa (dias corridos) das series diarias; a direcao longa compara com a janela longa anterior', 'prd-v0.8'),
+    ('persistencia_janela_curta_meses', 3,
+     'Persistencia: janela curta (meses) do IPCA mensal', 'prd-v0.8'),
+    ('persistencia_janela_longa_meses', 12,
+     'Persistencia: janela longa (meses) do IPCA mensal', 'prd-v0.8'),
+    ('persistencia_limiar_transitorio_pct', 5,
+     'Persistencia: variacao (%) abaixo da qual a direcao e estavel; mesmo limiar do alerta de cambio v0.6', 'prd-v0.8'),
+    ('persistencia_cobertura_minima_pct', 80,
+     'Persistencia: cobertura minima (%) de observacoes na janela longa; abaixo disso, dados_insuficientes e escore nulo', 'prd-v0.8'),
+    ('persistencia_blocos', 12,
+     'Persistencia: blocos da janela longa usados no escore (% de blocos cuja direcao concorda com a direcao longa)', 'prd-v0.8')
 ON CONFLICT (parametro) DO UPDATE SET
     valor = EXCLUDED.valor, descricao = EXCLUDED.descricao, versao_pesos = EXCLUDED.versao_pesos;
 
@@ -159,19 +176,6 @@ ALTER TABLE gold.ranking_expansao
     ADD COLUMN IF NOT EXISTS latitude   numeric(9,6),
     ADD COLUMN IF NOT EXISTS longitude  numeric(9,6);
 
--- P6, P7: ultimo fechamento diario e referencias do semaforo -------------------
-ALTER TABLE gold.contexto_macro
-    ADD COLUMN IF NOT EXISTS selic_ultima_data    date,          -- dia da meta usada no mes
-    ADD COLUMN IF NOT EXISTS dolar_ultimo         numeric(8,4),  -- ultimo fechamento do dolar no mes
-    ADD COLUMN IF NOT EXISTS dolar_ultimo_data    date,
-    ADD COLUMN IF NOT EXISTS dolar_var_1m_pct     numeric(7,2);  -- media do mes x media do mes anterior (%)
-
-ALTER TABLE gold.momento_expansao
-    ADD COLUMN IF NOT EXISTS mes_parcial   boolean NOT NULL DEFAULT false,  -- mes corrente, calculado pela janela movel
-    ADD COLUMN IF NOT EXISTS ref_juros     date,      -- dia da meta da Selic usada
-    ADD COLUMN IF NOT EXISTS ref_cambio    date,      -- ultimo fechamento do dolar usado
-    ADD COLUMN IF NOT EXISTS ref_inflacao  date;      -- mes do IPCA usado
-
 -- P7: o momento atual (uma linha), com as datas e os valores de cada sinal ------
 CREATE TABLE IF NOT EXISTS gold.momento_atual (
     momento_id                    smallint      PRIMARY KEY DEFAULT 1 CHECK (momento_id = 1),
@@ -204,6 +208,26 @@ CREATE TABLE IF NOT EXISTS gold.momento_atual (
 COMMENT ON TABLE gold.momento_atual IS
     'P7: semaforo do momento atual - cambio e juros pela janela movel ate o ultimo fechamento, inflacao pelo ultimo IPCA.';
 
+-- Persistencia x transitorio (v0.15, prd 5.2): colunas informativas por sinal ---
+-- Nao mudam o semaforo nem os pesos; calculadas por gold.persistencia() (spec 5.5).
+-- DEFAULT so para o ALTER em banco com dados; gold.atualizar() sempre preenche.
+ALTER TABLE gold.momento_atual
+    ADD COLUMN IF NOT EXISTS selic_classificacao        text NOT NULL DEFAULT 'dados_insuficientes',
+    ADD COLUMN IF NOT EXISTS selic_escore_persistencia  numeric(5,1),   -- 0-100; nulo sse dados_insuficientes
+    ADD COLUMN IF NOT EXISTS selic_direcao_longa        text,           -- alta | queda | estavel
+    ADD COLUMN IF NOT EXISTS selic_direcao_curta        text,
+    ADD COLUMN IF NOT EXISTS selic_cobertura_pct        numeric(5,1) NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS dolar_classificacao        text NOT NULL DEFAULT 'dados_insuficientes',
+    ADD COLUMN IF NOT EXISTS dolar_escore_persistencia  numeric(5,1),
+    ADD COLUMN IF NOT EXISTS dolar_direcao_longa        text,
+    ADD COLUMN IF NOT EXISTS dolar_direcao_curta        text,
+    ADD COLUMN IF NOT EXISTS dolar_cobertura_pct        numeric(5,1) NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS ipca_classificacao         text NOT NULL DEFAULT 'dados_insuficientes',
+    ADD COLUMN IF NOT EXISTS ipca_escore_persistencia   numeric(5,1),
+    ADD COLUMN IF NOT EXISTS ipca_direcao_longa         text,
+    ADD COLUMN IF NOT EXISTS ipca_direcao_curta         text,
+    ADD COLUMN IF NOT EXISTS ipca_cobertura_pct         numeric(5,1) NOT NULL DEFAULT 0;
+
 COMMENT ON TABLE gold.indicadores_municipio IS
     'P1, P3, P4, P9: indicadores de cada municipio, coordenadas e estimativas (populacao projetada e lacuna de academias).';
 
@@ -222,6 +246,33 @@ CREATE TABLE IF NOT EXISTS gold.contexto_macro (
 COMMENT ON TABLE gold.contexto_macro IS
     'P6: Selic, dolar e IPCA mes a mes, com variacoes em 12 meses.';
 
+-- P6, P7: ultimo fechamento diario e referencias do semaforo -------------------
+-- (depois do CREATE: num banco novo a tabela precisa existir antes do ALTER)
+ALTER TABLE gold.contexto_macro
+    ADD COLUMN IF NOT EXISTS selic_ultima_data    date,          -- dia da meta usada no mes
+    ADD COLUMN IF NOT EXISTS dolar_ultimo         numeric(8,4),  -- ultimo fechamento do dolar no mes
+    ADD COLUMN IF NOT EXISTS dolar_ultimo_data    date,
+    ADD COLUMN IF NOT EXISTS dolar_var_1m_pct     numeric(7,2);  -- media do mes x media do mes anterior (%)
+
+-- Persistencia x transitorio (v0.15, prd 5.2): mesmas colunas do momento_atual,
+-- ancoradas no ultimo dia com dado de cada mes (spec 5.5).
+ALTER TABLE gold.contexto_macro
+    ADD COLUMN IF NOT EXISTS selic_classificacao        text NOT NULL DEFAULT 'dados_insuficientes',
+    ADD COLUMN IF NOT EXISTS selic_escore_persistencia  numeric(5,1),
+    ADD COLUMN IF NOT EXISTS selic_direcao_longa        text,
+    ADD COLUMN IF NOT EXISTS selic_direcao_curta        text,
+    ADD COLUMN IF NOT EXISTS selic_cobertura_pct        numeric(5,1) NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS dolar_classificacao        text NOT NULL DEFAULT 'dados_insuficientes',
+    ADD COLUMN IF NOT EXISTS dolar_escore_persistencia  numeric(5,1),
+    ADD COLUMN IF NOT EXISTS dolar_direcao_longa        text,
+    ADD COLUMN IF NOT EXISTS dolar_direcao_curta        text,
+    ADD COLUMN IF NOT EXISTS dolar_cobertura_pct        numeric(5,1) NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS ipca_classificacao         text NOT NULL DEFAULT 'dados_insuficientes',
+    ADD COLUMN IF NOT EXISTS ipca_escore_persistencia   numeric(5,1),
+    ADD COLUMN IF NOT EXISTS ipca_direcao_longa         text,
+    ADD COLUMN IF NOT EXISTS ipca_direcao_curta         text,
+    ADD COLUMN IF NOT EXISTS ipca_cobertura_pct         numeric(5,1) NOT NULL DEFAULT 0;
+
 -- P7: "fator quando" (uma linha por mes com os tres sinais) --------------------
 CREATE TABLE IF NOT EXISTS gold.momento_expansao (
     mes             date          PRIMARY KEY,
@@ -235,3 +286,10 @@ CREATE TABLE IF NOT EXISTS gold.momento_expansao (
 );
 COMMENT ON TABLE gold.momento_expansao IS
     'P7: semaforo de juros, inflacao e cambio e a recomendacao expandir agora / com cautela / esperar.';
+
+-- (depois do CREATE: num banco novo a tabela precisa existir antes do ALTER)
+ALTER TABLE gold.momento_expansao
+    ADD COLUMN IF NOT EXISTS mes_parcial   boolean NOT NULL DEFAULT false,  -- mes corrente, calculado pela janela movel
+    ADD COLUMN IF NOT EXISTS ref_juros     date,      -- dia da meta da Selic usada
+    ADD COLUMN IF NOT EXISTS ref_cambio    date,      -- ultimo fechamento do dolar usado
+    ADD COLUMN IF NOT EXISTS ref_inflacao  date;      -- mes do IPCA usado

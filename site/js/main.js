@@ -14,7 +14,7 @@ import { criarFicha } from "./ficha.js";
 import { criarBusca } from "./busca.js";
 import { desenharCamadas, desenharCriterios } from "./metodologia.js";
 import { STATUS_RECOMENDACAO } from "./indicadores.js";
-import { dataCurta, decimal, inteiro, mesPorExtenso, paraData, porcento, reaisCentavos } from "./formato.js";
+import { dataCurta, decimal, htmlSeguro, inteiro, mesPorExtenso, paraData, porcento, reaisCentavos } from "./formato.js";
 
 const TITULO_BASE = "Radar de Expansão · Squad DROP Database";
 const TITULO_INICIAL = document.title;
@@ -40,11 +40,11 @@ function preencherKpis(estado, momentoAtual) {
 
   const primeiro = ranking[0];
   if (primeiro) {
-    kpi("topo").innerHTML = `<a href="?municipio=${primeiro.municipio_id}#ficha" data-id="${primeiro.municipio_id}">${primeiro.municipio_nome}</a>`;
-    kpi("topo-nota").textContent = `${primeiro.uf_sigla} · nota ${decimal(primeiro.nota_final, 1)}${previa}`;
+    kpi("topo").innerHTML = `<a href="?municipio=${htmlSeguro(primeiro.municipio_id)}#ficha" data-id="${htmlSeguro(primeiro.municipio_id)}">${htmlSeguro(primeiro.municipio_nome)}</a>`;
+    kpi("topo-nota").textContent = `${htmlSeguro(primeiro.uf_sigla)} · nota ${decimal(primeiro.nota_final, 1)}${previa}`;
   }
   if (momentoAtual) {
-    kpi("momento").innerHTML = `<i class="ponto-estado ponto-estado--${STATUS_RECOMENDACAO[momentoAtual.recomendacao]}"></i><span>${momentoAtual.recomendacao}</span>`;
+    kpi("momento").innerHTML = `<i class="ponto-estado ponto-estado--${STATUS_RECOMENDACAO[momentoAtual.recomendacao] ?? "neutro"}"></i><span>${htmlSeguro(momentoAtual.recomendacao)}</span>`;
     kpi("momento-nota").textContent = momentoAtual.ref_cambio
       ? `dados até ${dataCurta(momentoAtual.ref_cambio)}${previa}`
       : `${mesPorExtenso(paraData(momentoAtual.mes))}${previa}`;
@@ -53,7 +53,7 @@ function preencherKpis(estado, momentoAtual) {
   const p = meta.periodos ?? {};
   kpi("data-nota").textContent = [p.populacao && `população ${p.populacao}`, p.pib && `PIB ${p.pib}`, p.academias && `academias ${p.academias}`].filter(Boolean).join(" · ");
 
-  document.getElementById("rodape-gerado").textContent = `Dados gerados em ${dataCurta(meta.gerado_em)} (${meta.eh_previa ? "prévia direto das APIs" : "camada gold"}).`;
+  document.getElementById("rodape-gerado").textContent = `Dados gerados em ${dataCurta(meta.gerado_em)} (${meta.eh_previa ? "prévia direto das APIs" : "camada gold"}${meta.desatualizado ? "; possivelmente desatualizados" : ""}).`;
 }
 
 // ---------------------------------------------------------------- letreiro com números reais
@@ -71,7 +71,7 @@ function montarLetreiro(estado, { atual, linhaAtual, agora }) {
     atual && ["Momento", atual.recomendacao],
     estado.recomendadas.length && [`${estado.recomendadas.length} recomendadas`, estado.recomendadas.map((r) => r.municipio_nome).join(" · ")],
   ].filter(Boolean);
-  const grupo = (oculto) => `<div class="letreiro__grupo" ${oculto ? 'aria-hidden="true"' : ""}>${itens.map(([r, v]) => `<span class="letreiro__item">${r}<b>${v}</b></span>`).join("")}</div>`;
+  const grupo = (oculto) => `<div class="letreiro__grupo" ${oculto ? 'aria-hidden="true"' : ""}>${itens.map(([r, v]) => `<span class="letreiro__item">${htmlSeguro(r)}<b>${htmlSeguro(v)}</b></span>`).join("")}</div>`;
   // dois grupos iguais: o trilho anda metade da largura e recomeça sem emenda
   document.getElementById("letreiro").innerHTML = grupo(false) + grupo(true);
 }
@@ -88,7 +88,7 @@ async function iniciar() {
     estado = await carregarDados();
   } catch (erro) {
     document.getElementById("kpis").insertAdjacentHTML("afterend",
-      `<p class="previa">Não foi possível carregar os dados (${erro.message}). Abra o site por um servidor local — veja site/README.md.</p>`);
+      `<p class="previa">Não foi possível carregar os dados (${htmlSeguro(erro.message)}). Abra o site por um servidor local — veja site/README.md.</p>`);
     throw erro;
   }
   if (estado.meta.eh_previa) document.getElementById("aviso-previa").hidden = false;

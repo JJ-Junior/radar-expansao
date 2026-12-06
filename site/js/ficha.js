@@ -5,7 +5,7 @@
 // Percentis e "parecidas" são leituras das colunas da gold feitas no navegador.
 
 import { COMPONENTES, CRITERIOS, INDICADORES_FICHA, NOMES_UF, REGIOES, pesoDoCriterio, textosCriterios } from "./indicadores.js";
-import { decimal, inteiro, ordinal } from "./formato.js";
+import { decimal, htmlSeguro, inteiro, ordinal, percentualSeguro } from "./formato.js";
 import { motivoFora } from "./recomendacao.js";
 
 // Perfil usado para achar cidades parecidas (log suaviza população e PIB)
@@ -106,7 +106,7 @@ export function criarFicha({ estado, aoSelecionar }) {
       ["Brasil", `${ordinal(r.posicao_brasil)} de ${inteiro(estado.ranking.length)}`],
       r.posicao_regiao ? [regiao, `${ordinal(r.posicao_regiao)} de ${inteiro(totalRegiao.get(m.regiao_sigla))}`] : null,
       [m.uf_sigla, `${ordinal(r.posicao_uf)} de ${inteiro(totalUf.get(m.uf_sigla))}`],
-    ].filter(Boolean).map(([rotulo, valor]) => `<li><span>${rotulo}</span><b>${valor}</b></li>`).join("") : "";
+    ].filter(Boolean).map(([rotulo, valor]) => `<li><span>${htmlSeguro(rotulo)}</span><b>${htmlSeguro(valor)}</b></li>`).join("") : "";
 
     el("ficha-nota").textContent = r ? decimal(r.nota_final, 1) : "—";
     el("ficha-nota-escala").textContent = r ? "nota final, de 0 a 100" : "sem nota: menos de 50 mil habitantes";
@@ -121,7 +121,7 @@ export function criarFicha({ estado, aoSelecionar }) {
       const nomes = (r.criterios_ausentes ?? []).map((c) => COMPONENTES[c]?.nome ?? c).join(", ");
       avisos.push(["atencao", `Dados incompletos: ${nomes || "algum critério"} sem dado; o peso foi dividido entre os demais.`]);
     }
-    el("ficha-avisos").innerHTML = avisos.map(([tipo, texto]) => `<li class="${tipo ? `aviso--${tipo}` : ""}">${texto}</li>`).join("");
+    el("ficha-avisos").innerHTML = avisos.map(([tipo, texto]) => `<li class="${tipo ? `aviso--${tipo}` : ""}">${htmlSeguro(texto)}</li>`).join("");
     el("ficha-corpo").hidden = false;
 
     // por que esta cidade: barras dos critérios
@@ -131,11 +131,11 @@ export function criarFicha({ estado, aoSelecionar }) {
       const v = r[`nota_${c.criterio}`];
       const peso = pesoDoCriterio(estado.criterios, c.criterio);
       return `<li class="barra-criterio">
-        <span class="barra-criterio__nome">${c.nome}</span>
+        <span class="barra-criterio__nome">${htmlSeguro(c.nome)}</span>
         <span class="barra-criterio__peso">peso ${peso === null ? "—" : `${Math.round(peso * 100)}%`}</span>
-        <span class="barra-criterio__num">${v === null ? "—" : decimal(v, 0)}</span>
-        <span class="barra-criterio__trilho" role="img" aria-label="${c.nome}: ${v === null ? "sem dado" : `${decimal(v, 0)} de 100`}"><span class="barra-criterio__valor" style="width:${v ?? 0}%"></span></span>
-        ${textos[c.criterio]?.curto ? `<span class="barra-criterio__desc">${textos[c.criterio].curto}</span>` : ""}
+        <span class="barra-criterio__num">${v === null ? "—" : htmlSeguro(decimal(v, 0))}</span>
+        <span class="barra-criterio__trilho" role="img" aria-label="${htmlSeguro(`${c.nome}: ${v === null ? "sem dado" : `${decimal(v, 0)} de 100`}`)}"><span class="barra-criterio__valor" style="width:${percentualSeguro(v)}%"></span></span>
+        ${textos[c.criterio]?.curto ? `<span class="barra-criterio__desc">${htmlSeguro(textos[c.criterio].curto)}</span>` : ""}
       </li>`;
     }).join("") : "";
 
@@ -145,15 +145,15 @@ export function criarFicha({ estado, aoSelecionar }) {
       const p = v === null || v === undefined || !comparacao ? null : percentil(coluna, v);
       const extra = p === null
         ? `<dd class="indicador__frase discreto">${coluna === "academias_qtd" ? "empresas formais de condicionamento físico" : "sem comparação"}</dd>`
-        : `<dd class="indicador__frase">${frasePercentil(p, comparacao)}</dd>
-           <dd class="percentil" role="img" aria-label="percentil ${Math.round(p)} de 100"><span class="percentil__trilho"><i style="width:${p}%"></i></span><span class="percentil__escala"><span>0</span><span>50</span><span>100</span></span></dd>`;
-      return `<div class="indicador"><dt>${rotulo}</dt><dd class="indicador__valor">${formato(v)}</dd>${extra}</div>`;
+        : `<dd class="indicador__frase">${htmlSeguro(frasePercentil(p, comparacao))}</dd>
+           <dd class="percentil" role="img" aria-label="percentil ${Math.round(p)} de 100"><span class="percentil__trilho"><i style="width:${percentualSeguro(p)}%"></i></span><span class="percentil__escala"><span>0</span><span>50</span><span>100</span></span></dd>`;
+      return `<div class="indicador"><dt>${htmlSeguro(rotulo)}</dt><dd class="indicador__valor">${htmlSeguro(formato(v))}</dd>${extra}</div>`;
     }).join("");
 
     const lista = parecidas(id);
     el("ficha-parecidos").innerHTML = lista.length ? lista.map(({ id: pid }) => {
       const p = estado.porId.get(pid);
-      return `<li><button type="button" data-id="${pid}">${p.municipio_nome}<small>${p.uf_sigla}${p.ranking ? ` · ${p.ranking.posicao_brasil}º` : ""}</small></button></li>`;
+      return `<li><button type="button" data-id="${htmlSeguro(pid)}">${htmlSeguro(p.municipio_nome)}<small>${htmlSeguro(p.uf_sigla)}${p.ranking ? ` · ${htmlSeguro(p.ranking.posicao_brasil)}º` : ""}</small></button></li>`;
     }).join("") : `<li class="discreto">Sem dados suficientes para comparar.</li>`;
   }
 
