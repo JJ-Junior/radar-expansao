@@ -50,7 +50,9 @@ import os
 import re
 import time
 import unicodedata
+import urllib.error
 import urllib.request
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -59,21 +61,21 @@ from src.bairros import config as C
 from src.bairros.geo import distancia_km, localizar, poligonos
 
 
-def norm(txt):
+def norm(txt: Any) -> str:
     txt = unicodedata.normalize("NFKD", str(txt or "")).encode("ascii", "ignore").decode().upper()
     return re.sub(r"[^A-Z0-9 ]", " ", txt)
 
 
-def tokens(txt):
+def tokens(txt: Any) -> set[str]:
     return {t for t in norm(txt).split() if t not in PALAVRAS_IGNORADAS}
 
 
-def semelhanca(a, b):
+def semelhanca(a: Any, b: Any) -> float:
     ta, tb = tokens(a), tokens(b)
     return len(ta & tb) / min(len(ta), len(tb)) if ta and tb else 0.0
 
 
-def partir_quadra(numero):
+def partir_quadra(numero: Any) -> tuple[int | None, int | None]:
     """Cidades "quadra-casa": '9-50' -> (9, 50); '950' -> (9, 50); '50' -> (None, 50); 'SN' -> (None, None)."""
     s = norm(numero).strip()
     m = re.match(r"^(\d{1,3})\s+(\d{1,3})\b", s)
@@ -90,19 +92,20 @@ def partir_quadra(numero):
     return None, None
 
 
-def numero_simples(numero):
+def numero_simples(numero: Any) -> tuple[None, int | None]:
     m = re.match(r"^(\d+)", norm(numero).strip())
     return (None, int(m.group(1))) if m else (None, None)
 
 
-def _inteiro(x):
+def _inteiro(x: Any) -> int | None:
     try:
         return int(str(x).strip())
     except ValueError:
         return None
 
 
-def geocodificar(cod, p, ac, end, geo):
+def geocodificar(cod: str, p: dict[str, Any], ac: pd.DataFrame, end: pd.DataFrame,
+                 geo: Any) -> tuple[pd.DataFrame, dict[str, Any]]:
     """ac: academias ativas do municipio (colunas da base). Devolve (DataFrame geocodificado, estatisticas)."""
     ac = ac[ac["academia_principal"].astype(str).isin(["1", "True", "true", "t"])].copy()
     quadra_casa = cod in C.NUMERACAO_QUADRA
@@ -166,7 +169,8 @@ def geocodificar(cod, p, ac, end, geo):
     cache_path = os.path.join(p["cache"], "cache_api_cep.json")
     cache = {}
     if os.path.exists(cache_path):
-        cache = {k: tuple(v) if v else None for k, v in json.load(open(cache_path, encoding="utf-8")).items()}
+        with open(cache_path, encoding="utf-8") as arquivo:
+            cache = {k: tuple(v) if v else None for k, v in json.load(arquivo).items()}
     consultas = 0
 
     def api_cep(cep):
@@ -180,7 +184,7 @@ def geocodificar(cod, p, ac, end, geo):
                 with urllib.request.urlopen(req, timeout=30) as r:
                     d = json.loads(r.read().decode("utf-8"))
                 cache[cep] = (float(d["lat"]), float(d["lng"]))
-            except Exception:
+            except (urllib.error.URLError, OSError, TimeoutError, KeyError, TypeError, ValueError):
                 cache[cep] = None
             time.sleep(C.PAUSA_CEP_SEGUNDOS)
         return cache[cep]

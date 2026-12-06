@@ -70,6 +70,26 @@ ultimo_mes_ipca AS (
     SELECT to_char(max(mes), 'YYYY-MM') AS mes FROM gold.contexto_macro WHERE ipca_12m IS NOT NULL
 ),
 rastreio AS (SELECT * FROM gold.vw_rastreio_exemplo),
+-- persistencia x transitorio (v0.15): os 3 sinais das duas tabelas num lugar so
+persistencia AS (
+    SELECT 'contexto_macro'::text AS origem, c.mes::text AS referencia,
+           s.sinal, s.classificacao, s.escore, s.dir_longa, s.dir_curta, s.cobertura
+      FROM gold.contexto_macro AS c
+      CROSS JOIN LATERAL (VALUES
+          ('selic', c.selic_classificacao, c.selic_escore_persistencia, c.selic_direcao_longa, c.selic_direcao_curta, c.selic_cobertura_pct),
+          ('dolar', c.dolar_classificacao, c.dolar_escore_persistencia, c.dolar_direcao_longa, c.dolar_direcao_curta, c.dolar_cobertura_pct),
+          ('ipca',  c.ipca_classificacao,  c.ipca_escore_persistencia,  c.ipca_direcao_longa,  c.ipca_direcao_curta,  c.ipca_cobertura_pct)
+      ) AS s(sinal, classificacao, escore, dir_longa, dir_curta, cobertura)
+    UNION ALL
+    SELECT 'momento_atual', a.mes::text,
+           s.sinal, s.classificacao, s.escore, s.dir_longa, s.dir_curta, s.cobertura
+      FROM gold.momento_atual AS a
+      CROSS JOIN LATERAL (VALUES
+          ('selic', a.selic_classificacao, a.selic_escore_persistencia, a.selic_direcao_longa, a.selic_direcao_curta, a.selic_cobertura_pct),
+          ('dolar', a.dolar_classificacao, a.dolar_escore_persistencia, a.dolar_direcao_longa, a.dolar_direcao_curta, a.dolar_cobertura_pct),
+          ('ipca',  a.ipca_classificacao,  a.ipca_escore_persistencia,  a.ipca_direcao_longa,  a.ipca_direcao_curta,  a.ipca_cobertura_pct)
+      ) AS s(sinal, classificacao, escore, dir_longa, dir_curta, cobertura)
+),
 testes (ordem, teste, esperado, obtido) AS (
     SELECT 1, 'soma dos pesos dos criterios', '1.000',
            (SELECT to_char(sum(peso), 'FM0.000') FROM gold.ranking_criterio)
@@ -179,6 +199,49 @@ testes (ordem, teste, esperado, obtido) AS (
     SELECT 25, 'meses parciais no historico fora do mes corrente', '0',
            (SELECT count(*)::text FROM gold.momento_expansao
              WHERE mes_parcial AND mes <> date_trunc('month', current_date)::date)
+    UNION ALL
+    SELECT 26, 'lacuna coerente com a densidade bruta (sem P5-P95)', '0',
+           (SELECT count(*)::text FROM gold.indicadores_municipio
+             WHERE lacuna_academias IS NOT NULL
+               AND lacuna_academias <> round((densidade_referencia - academias_por_10mil_hab)
+                                             * populacao / 10000.0))
+    UNION ALL
+    SELECT 27, 'escore de persistencia 0-100; nulo so em dados_insuficientes', '0',
+           (SELECT count(*)::text FROM persistencia
+             WHERE (escore IS NOT NULL AND (escore < 0 OR escore > 100))
+                OR ((escore IS NULL) <> (classificacao = 'dados_insuficientes')))
+    UNION ALL
+    SELECT 28, 'classificacao de persistencia dentro do dominio', '0',
+           (SELECT count(*)::text FROM persistencia
+             WHERE classificacao IS NULL OR classificacao NOT IN
+                   ('estavel', 'persistente_alta', 'persistente_queda',
+                    'pico_transitorio', 'reversao_curta', 'dados_insuficientes'))
+    UNION ALL
+    SELECT 29, 'direcoes coerentes com a classificacao de persistencia', '0',
+           (SELECT count(*)::text FROM persistencia AS p
+             WHERE (p.classificacao <> 'dados_insuficientes' AND (p.dir_longa IS NULL OR p.dir_curta IS NULL))
+                OR CASE p.classificacao
+                   WHEN 'dados_insuficientes' THEN p.dir_longa IS NOT NULL OR p.dir_curta IS NOT NULL
+                   WHEN 'estavel'            THEN p.dir_longa <> 'estavel' OR p.dir_curta <> 'estavel'
+                   WHEN 'persistente_alta'   THEN p.dir_longa <> 'alta' OR p.dir_curta NOT IN ('alta', 'estavel')
+                   WHEN 'persistente_queda'  THEN p.dir_longa <> 'queda' OR p.dir_curta NOT IN ('queda', 'estavel')
+                   WHEN 'pico_transitorio'   THEN p.dir_longa <> 'estavel' OR p.dir_curta NOT IN ('alta', 'queda')
+                   WHEN 'reversao_curta'     THEN p.dir_longa NOT IN ('alta', 'queda')
+                                               OR p.dir_curta NOT IN ('alta', 'queda') OR p.dir_curta = p.dir_longa
+                   ELSE true END)
+    UNION ALL
+    -- cobertura < minimo SEMPRE e dados_insuficientes; o inverso nao vale: pode
+    -- faltar a janela longa anterior (inicio da serie) com cobertura alta (spec 5.5)
+    SELECT 30, 'cobertura 0-100; abaixo do minimo => dados_insuficientes', '0',
+           (SELECT count(*)::text FROM persistencia
+             WHERE cobertura IS NULL OR cobertura < 0 OR cobertura > 100
+                OR (cobertura < (SELECT valor FROM gold.parametro_ranking
+                                  WHERE parametro = 'persistencia_cobertura_minima_pct')
+                    AND classificacao <> 'dados_insuficientes'))
+    UNION ALL
+    SELECT 31, 'momento atual sem sinal dados_insuficientes', '0',
+           (SELECT count(*)::text FROM persistencia
+             WHERE origem = 'momento_atual' AND classificacao = 'dados_insuficientes')
 )
 SELECT ordem, teste, esperado, obtido, esperado IS NOT DISTINCT FROM obtido AS ok
   FROM testes

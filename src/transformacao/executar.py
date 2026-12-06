@@ -39,6 +39,9 @@
 #      x obtido; o script termina com erro (exit 1) se algum teste falhar
 #   5. percentil com empates e winsorizacao (gold) -> notas 0-100 justas mesmo com
 #      muitos valores iguais ou extremos; ver sql/gold/02_atualizar_gold.sql
+#   6. tolerancia com carencia (IPCA IBGE x BCB) -> divergencia pequena ou em mes
+#      recente vira aviso no log, nao erro; so fora da tolerancia derruba a execucao
+#      (silver.vw_ipca_divergencias; spec.md 4)
 #
 # INSTALACAO: pip install -r requirements.txt
 # COMO RODAR: python -m src.transformacao.executar                  (silver + gold)
@@ -51,7 +54,10 @@
 ORIGEM_CARGA_SILVER = "qualquer"        # 'qualquer' | 'python' | 'n8n'
 POPULACAO_MINIMA_UNIVERSO = 50_000      # universo do ranking (prd.md, secao 4)
 CAMADAS = ["silver", "gold"]            # ordem de execucao
+FUNCOES_ATUALIZACAO = {camada: f"{camada}.atualizar" for camada in CAMADAS}
+FUNCOES_TESTE = {camada: f"{camada}.vw_testes_qualidade" for camada in CAMADAS}
 RODAR_TESTES = True
+MAX_DIVERGENCIAS_NO_LOG = 5             # detalhe maximo das divergencias toleradas de IPCA
 # ====================================================================
 
 import argparse
@@ -59,17 +65,18 @@ import logging
 import sys
 import time
 
-from src.ingestao.comum import conectar, configurar_log
+from psycopg2.extensions import connection
 
+from src.ingestao.comum import conectar, configurar_log
 log = logging.getLogger("radar.transformacao")
 
 
-def atualizar_camada(conn, camada: str, parametro) -> None:
+def atualizar_camada(conn: connection, camada: str, parametro: str | int) -> None:
     """Chama <camada>.atualizar() numa transacao e mostra as linhas gravadas por tabela."""
     inicio = time.monotonic()
     with conn:  # commit no fim; rollback se der erro
         with conn.cursor() as cur:
-            cur.execute(f"SELECT tabela, linhas_gravadas FROM {camada}.atualizar(%s)", (parametro,))
+            cur.execute(f"SELECT tabela, linhas_gravadas FROM {FUNCOES_ATUALIZACAO[camada]}(%s)", (parametro,))
             resultado = cur.fetchall()
             if camada == "gold":
                 cur.execute("NOTIFY pgrst, 'reload schema'")  # a API REST rele o schema
@@ -79,10 +86,10 @@ def atualizar_camada(conn, camada: str, parametro) -> None:
     log.info("%s atualizada em %.1f s", camada, time.monotonic() - inicio)
 
 
-def rodar_testes(conn, camada: str) -> bool:
+def rodar_testes(conn: connection, camada: str) -> bool:
     """Roda <camada>.vw_testes_qualidade e devolve True se todos passaram."""
     with conn.cursor() as cur:
-        cur.execute(f"SELECT ordem, teste, esperado, obtido, ok FROM {camada}.vw_testes_qualidade")
+        cur.execute(f"SELECT ordem, teste, esperado, obtido, ok FROM {FUNCOES_TESTE[camada]}")
         testes = cur.fetchall()
     print(f"\nTestes da {camada}")
     print(f"{'#':>2} {'teste':<62} {'esperado':>9} {'obtido':>9}  resultado")
@@ -91,7 +98,22 @@ def rodar_testes(conn, camada: str) -> bool:
     return all(ok for *_, ok in testes)
 
 
-def imprimir_resumo_gold(conn) -> None:
+def avisar_divergencias_ipca(conn: connection) -> None:
+    """Registra como aviso as divergencias de IPCA toleradas (0,05 p.p. ou carencia de 2 meses)."""
+    with conn.cursor() as cur:
+        cur.execute("""SELECT to_char(data, 'MM/YYYY'), valor_ibge, valor_bcb, diferenca_pp
+                         FROM silver.vw_ipca_divergencias
+                        WHERE tolerada AND diferenca_pp > 0
+                        ORDER BY diferenca_pp DESC, data DESC""")
+        divergencias = cur.fetchall()
+    if not divergencias:
+        return
+    log.warning("IPCA IBGE x BCB: %d mes(es) com diferenca tolerada (spec.md 4); maiores:", len(divergencias))
+    for mes, ibge, bcb, diferenca in divergencias[:MAX_DIVERGENCIAS_NO_LOG]:
+        log.warning("  %s: IBGE %s x BCB %s (diferenca %s p.p.)", mes, ibge, bcb, diferenca)
+
+
+def imprimir_resumo_gold(conn: connection) -> None:
     """Mostra as 5 unidades recomendadas, o top 10 e o semaforo mais recente."""
     with conn.cursor() as cur:
         cur.execute("""SELECT ordem_recomendacao, municipio_nome, uf_sigla, regiao_imediata_nome,
@@ -128,9 +150,13 @@ def main() -> None:
                 continue
             parametro = args.origem if camada == "silver" else POPULACAO_MINIMA_UNIVERSO
             atualizar_camada(conn, camada, parametro)
-            if RODAR_TESTES and not args.sem_testes and not rodar_testes(conn, camada):
-                log.error("Algum teste de qualidade da %s falhou.", camada)
-                sys.exit(1)
+            if RODAR_TESTES and not args.sem_testes:
+                passou = rodar_testes(conn, camada)
+                if camada == "silver":
+                    avisar_divergencias_ipca(conn)  # toleradas: aviso, nao erro
+                if not passou:
+                    log.error("Algum teste de qualidade da %s falhou.", camada)
+                    sys.exit(1)
         if "gold" in args.camadas:
             imprimir_resumo_gold(conn)
     finally:

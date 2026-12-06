@@ -9,9 +9,13 @@
 .streamlit/secrets.toml
 *.pem
 *.key
+*.token
+*.jwt
+*.secret
 
 # --- Python ---------------------------------------------------
 .venv/
+.venv-*/
 venv/
 env/
 __pycache__/
@@ -35,6 +39,8 @@ htmlcov/
 *.db
 *.duckdb
 logs/
+# --- Relatorios e artefatos de execucao ------------------------
+/output/
 *.log
 
 # --- Site de apoio (artefatos de build) ------------------------
@@ -57,3 +63,4 @@ n8n/*credentials*.json
 Thumbs.db
 desktop.ini
 ~$*
+*.tmp

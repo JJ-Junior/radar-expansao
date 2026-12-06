@@ -91,6 +91,16 @@ if gold["fonte"] == "snapshot":
         icon=":material/history:",
     )
 
+# Sentinela de idade (spec 9.1): alerta mesmo com a API viva, se a gold envelheceu
+# alem do limite de parametro_ranking — sinal de pipeline parado, nao de API fora.
+if gold.get("alerta_idade"):
+    st.warning(
+        f"A camada gold foi calculada há {gold['idade_dias']:.0f} dias "
+        f"(limite: {gold['idade_maxima_dias']:.0f} dias). O job diário pode estar parado — "
+        f"confira as execuções do n8n antes de decidir com estes números.",
+        icon=":material/schedule:",
+    )
+
 pagina.run()
 
 st.divider()

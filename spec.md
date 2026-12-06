@@ -1,6 +1,9 @@
 # spec.md — Especificação Técnica do Radar de Expansão
 
-> **RASCUNHO v0.13 (26/11/2026)** — itens marcados com ⏳ dependem de decisão do squad.
+> **RASCUNHO v0.15 (05/12/2026)** — itens marcados com ⏳ dependem de decisão do squad.
+> v0.15: job diário leve do BCB (seções 5.1, 7, 8.1 e 8.3); alerta de falha e sentinela de idade da gold (seções 3.3, 8.1, 8.2 e 9.1);
+> disparo assíncrono do cenário A e trava com heartbeat (seções 8.1 e 8.3); tolerância e carência no teste IPCA IBGE×BCB (seção 4);
+> lacuna de academias sem winsorização (seção 5.4); classificação persistente × transitório por sinal macro (seções 3.3, 5.1 e 5.5).
 > v0.14: dashboard com 6 páginas (simulador de região, simulador de pesos, dólar parcial e último fechamento, semáforo de `momento_atual`) — seção 9.1.
 > v0.13: semáforo com janela móvel de 30 dias até o último fechamento (câmbio e juros), alerta de alta de curto prazo no câmbio,
 > `gold.momento_atual` com datas de referência, último fechamento em `contexto_macro`, limiares em `parametro_ranking` (seção 5.1).
@@ -196,7 +199,8 @@ CREATE TABLE bronze.api_resposta (
     lote               text         NOT NULL,      -- ano, ano-UF, janela de datas ou 'snapshot'
     modificacao_fonte  date,                       -- IBGE: `modificacao` do período (base do incremental)
     http_status        smallint     NOT NULL,
-    payload            jsonb        NOT NULL,      -- resposta original, inteira
+    payload            jsonb        NOT NULL,      -- resposta estruturada, inteira
+    payload_original   text,                       -- texto recebido quando o conector consegue preserva-lo
     -- md5 calculado pelo Postgres sobre o jsonb (forma canônica): igual nos dois cenários
     payload_hash       text         GENERATED ALWAYS AS (md5(payload::text)) STORED,
     execucao_id        bigint       REFERENCES bronze.execucao (execucao_id),
@@ -356,7 +360,7 @@ Cada tabela responde a perguntas do `prd.md`, anotadas no comentário da tabela 
 |---|---|
 | `01_tabelas.sql` | as tabelas abaixo + os pesos de `ranking_criterio` e os parâmetros de `parametro_ranking` |
 | `02_atualizar_gold.sql` | `gold.atualizar(populacao_minima)`: recalcula a gold inteira a partir da silver (seção 5) |
-| `03_testes_qualidade.sql` | `gold.vw_testes_qualidade` (14 testes) e `gold.vw_rastreio_exemplo` (um número da gold até a bronze) |
+| `03_testes_qualidade.sql` | `gold.vw_testes_qualidade` (31 testes) e `gold.vw_rastreio_exemplo` (um número da gold até a bronze) |
 | `04_permissoes.sql` | `web_leitor` só com `SELECT` nas tabelas de consumo, RLS, views e função fora da API, recarga do schema da API |
 
 | Tabela | Pergunta | Grão | Colunas principais |
@@ -364,10 +368,10 @@ Cada tabela responde a perguntas do `prd.md`, anotadas no comentário da tabela 
 | `gold.indicadores_municipio` | P1, P3, P4, P9 | 1 linha por município (5.571) | `latitude`, `longitude`, `faixa_renda`, `populacao_projetada`/`ano_projecao`, `densidade_referencia`, `lacuna_academias`, `estimativa` (aviso), `populacao`/`populacao_ano`, `populacao_censo_2022`, `crescimento_pop_aa`, `pib_mil_reais`/`pib_ano`, `pib_per_capita`, `pib_per_capita_tendencia`/`tendencia_ano_inicial`, `renda_dom_per_capita`/`renda_ano`, `academias_qtd`/`academias_ano`, `academias_por_10mil_hab`, `salario_medio`/`salario_ano`, `regiao_imediata_id`/`_nome` |
 | `gold.ranking_expansao` | P2, P5, P8 | 1 linha por município do universo (≥ 50 mil hab.; 687) | `nota_mercado`, `nota_poder_compra`, `nota_espaco_competitivo`, `nota_crescimento`, `nota_riqueza_nivel`, `nota_riqueza_tendencia`, `nota_riqueza` (média ponderada das duas), `nota_mercado_formal`, `nota_final`, `posicao_brasil`, `posicao_regiao`, `posicao_uf`, `dados_incompletos`, `criterios_ausentes`, `peso_considerado`, `verificar_concorrencia`, `elegivel_recomendacao`, `recomendado_top5`, `ordem_recomendacao`, `regiao_imediata_id`/`_nome`, `latitude`, `longitude`, `versao_pesos` |
 | `gold.ranking_criterio` | P8 | 1 linha por componente (7) | `criterio` (a nota fica em `nota_<criterio>`), `grupo` (critério do prd: `riqueza` agrupa nível e tendência), `descricao`, `fonte`, `peso`, `sentido`, `ordem`, `versao_pesos` |
-| `gold.parametro_ranking` | P7, P8, P9 | 1 linha por parâmetro | `unidades_recomendadas` (5), `nota_minima_poder_compra` (50), `ano_projecao_populacao` (2028), `faixas_renda_referencia` (5) e os do semáforo: `semaforo_janela_dias` (30), `semaforo_alerta_cambio_30d_pct` (5), `semaforo_limiar_selic_pp` (0,5), `semaforo_teto_ipca_pct` (4,5), `semaforo_limiar_dolar_12m_pct` (10), `semaforo_meses_tendencia_ipca` (3) |
-| `gold.contexto_macro` | P6 | 1 linha por mês | `mes`, `mes_parcial`, `selic_meta`/`selic_ultima_data`, `selic_var_12m_pp`, `dolar_medio` (média do mês, parcial no mês corrente), `dolar_ultimo`/`dolar_ultimo_data` (último fechamento do mês), `dolar_var_12m_pct`, `dolar_var_1m_pct`, `ipca_mensal`, `ipca_12m` |
+| `gold.parametro_ranking` | P7, P8, P9 | 1 linha por parâmetro | `unidades_recomendadas` (5), `nota_minima_poder_compra` (50), `ano_projecao_populacao` (2028), `faixas_renda_referencia` (5) e os do semáforo: `semaforo_janela_dias` (30), `semaforo_alerta_cambio_30d_pct` (5), `semaforo_limiar_selic_pp` (0,5), `semaforo_teto_ipca_pct` (4,5), `semaforo_limiar_dolar_12m_pct` (10), `semaforo_meses_tendencia_ipca` (3); da sentinela de idade: `idade_maxima_gold_dias` (3); e da persistência (v0.15, seção 5.5): `persistencia_janela_curta_dias` (30), `persistencia_janela_longa_dias` (365), `persistencia_janela_curta_meses` (3), `persistencia_janela_longa_meses` (12), `persistencia_limiar_transitorio_pct` (5), `persistencia_cobertura_minima_pct` (80), `persistencia_blocos` (12) |
+| `gold.contexto_macro` | P6 | 1 linha por mês | `mes`, `mes_parcial`, `selic_meta`/`selic_ultima_data`, `selic_var_12m_pp`, `dolar_medio` (média do mês, parcial no mês corrente), `dolar_ultimo`/`dolar_ultimo_data` (último fechamento do mês), `dolar_var_12m_pct`, `dolar_var_1m_pct`, `ipca_mensal`, `ipca_12m`; e por sinal (`selic_`/`dolar_`/`ipca_`, v0.15, seção 5.5): `_classificacao`, `_escore_persistencia`, `_direcao_longa`, `_direcao_curta`, `_cobertura_pct` |
 | `gold.momento_expansao` | P7 | 1 linha por mês fechado com os três sinais + o mês corrente (parcial) | `sinal_juros`, `sinal_inflacao`, `sinal_cambio` (`verde`/`amarelo`/`vermelho`), `pontuacao`, `recomendacao`, `justificativa`, `mes_parcial`, `ref_juros`, `ref_cambio`, `ref_inflacao` |
-| `gold.momento_atual` | P7 | 1 linha | `ref_juros`, `ref_cambio`, `ref_inflacao`, `janela_dias`, `selic_meta`/`_12m_antes`/`selic_var_12m_pp`, `dolar_ultimo`, `dolar_media_janela`/`_12m_antes`/`dolar_var_12m_pct`, `dolar_media_janela_anterior`/`dolar_var_janela_pct`, `alerta_cambio_curto_prazo`, `ipca_12m`/`ipca_12m_meses_antes`/`ipca_desacelerando`, sinais, `pontuacao`, `recomendacao`, `justificativa` (com as datas) |
+| `gold.momento_atual` | P7 | 1 linha | `ref_juros`, `ref_cambio`, `ref_inflacao`, `janela_dias`, `selic_meta`/`_12m_antes`/`selic_var_12m_pp`, `dolar_ultimo`, `dolar_media_janela`/`_12m_antes`/`dolar_var_12m_pct`, `dolar_media_janela_anterior`/`dolar_var_janela_pct`, `alerta_cambio_curto_prazo`, `ipca_12m`/`ipca_12m_meses_antes`/`ipca_desacelerando`, sinais, `pontuacao`, `recomendacao`, `justificativa` (com as datas); e as mesmas 15 colunas de persistência por sinal do `contexto_macro` (v0.15, seção 5.5) |
 
 ```sql
 -- Trecho do DDL (completo em sql/gold/01_tabelas.sql)
@@ -452,7 +456,20 @@ o mesmo job ou faz `SELECT * FROM silver.atualizar()` pelo nó Postgres. A funç
 **Testes de qualidade** (`silver.vw_testes_qualidade`, rodados pelo `executar.py`, que termina com erro se algum falhar):
 5 regiões · 27 UFs · 5.571 municípios · nenhum município sem região imediata · nenhum município citado na bronze sem par
 na `dim_municipio` · todo indicador com linhas · nenhum valor com formato inválido · coerência entre valor nulo e flag ·
-toda linha rastreável até a bronze · nenhuma data futura nos fatos macro · IPCA do IBGE igual ao do BCB em todos os meses.
+toda linha rastreável até a bronze · nenhuma data futura nos fatos macro · IPCA do IBGE coerente com o do BCB dentro da
+tolerância.
+
+**Tolerância do IPCA IBGE × BCB (v0.15).** As duas fontes publicam o mesmo índice, mas o IBGE revisa meses recentes e os
+arredondamentos diferem; exigir igualdade exata derrubava a transformação por ruído. A comparação (teste 12) agora:
+
+- **tolerância de 0,05 p.p.** por mês — diferenças até esse limite são aceitas;
+- **carência de 2 meses** — só entram no teste meses anteriores aos 2 últimos meses fechados
+  (`data < date_trunc('month', current_date) - interval '2 months'`), porque o IBGE ainda pode revisar o mês recém-publicado;
+- o detalhe fica em **`silver.vw_ipca_divergencias`** (`data`, `valor_ibge`, `valor_bcb`, `diferenca_pp`, `tolerada`),
+  com todos os meses comuns às duas fontes; o `executar.py` registra as divergências toleradas como **aviso** no log,
+  sem derrubar a execução;
+- a série 433 é **opcional** (seção 2.4): sem ela na bronze, nenhum mês é comparado e o teste passa trivialmente —
+  a conferência só existe onde as duas fontes cobrem o mesmo mês.
 
 ## 5. Regras silver → gold
 
@@ -478,11 +495,16 @@ toda linha rastreável até a bronze · nenhuma data futura nos fatos macro · I
   (`ref_juros`) contra a vigente 12 meses antes; inflação = último IPCA publicado (`ref_inflacao`). A justificativa traz as datas.
 - **`gold.momento_expansao` (histórico):** meses fechados com IPCA, pela média/meta do mês; o alerta usa `dolar_var_1m_pct`.
   O mês do momento atual entra no histórico como **parcial** (`mes_parcial = true`), com os mesmos sinais.
+- **Frescor da janela (v0.15):** um job diário leve ingere só o BCB e roda a transformação completa (seções 7 e 8.1), para a
+  janela de 30 dias não congelar entre as cargas semanais do IBGE. `ref_cambio` e `ref_juros` ficam com no máximo 1 dia de
+  atraso; a gold é recalculada mesmo sem resposta nova, renovando `calculado_em` (base da sentinela de idade, seção 9.1).
 - **Exemplo (26/11/2026):** dólar médio de R$ 5,63 nos 30 dias até 26/11 (último fechamento R$ 5,744), +5,4% em 12 meses e
   +10,4% sobre os 30 dias anteriores → alerta → câmbio vermelho; Selic 13,75% (−1,25 p.p.) → verde; IPCA 4,63% até 10/2026,
   acima do teto e sem desacelerar → vermelho. Pontuação −1 → **"Esperar"**. (A regra anterior, só com outubro fechado, dava câmbio verde.)
 - Testes da gold 20 a 25: uma linha no momento atual; datas de referência iguais ao último fechamento do dólar, à última meta da
   Selic e ao último IPCA da silver; nenhum câmbio verde com alerta de curto prazo; nenhum mês parcial fora do mês corrente.
+- **Persistência × transitoriedade (v0.15):** colunas informativas por sinal em `contexto_macro` e `momento_atual`,
+  calculadas por `gold.persistencia()` — **não mudam** as cores nem a recomendação do semáforo (regras na seção 5.5).
 
 ### 5.2 `gold.indicadores_municipio`
 - **População:** estimativa mais recente do 6579. População de 2022 = Censo (4714). População de 2023 (inexistente na fonte) = interpolação geométrica `√(pop2022 × pop2024)`, usada só para o PIB per capita de 2023.
@@ -528,13 +550,68 @@ toda linha rastreável até a bronze · nenhuma data futura nos fatos macro · I
   cada município (de qualquer porte) recebe a faixa 1 a 5 por `width_bucket`. Número de faixas em `parametro_ranking`.
 - **Densidade de referência:** mediana das academias por 10 mil hab. das cidades **do universo** na mesma faixa, com a densidade
   limitada a P5–P95 (os mesmos limites do espaço competitivo).
-- **Lacuna de academias:** `round((densidade_referencia − densidade_atual_limitada_P5_P95) × populacao / 10000)`.
-  Positiva = espaço estimado para novas academias; negativa = saturada.
+- **Lacuna de academias (v0.15):** `round((densidade_referencia − academias_por_10mil_hab_bruta) × populacao / 10000)`.
+  A densidade atual entra **bruta, sem os limites P5–P95** — a winsorização é da nota de espaço competitivo (seção 5.3),
+  não da estimativa; limitá-la escondia a saturação real das cidades extremas. A mediana de referência não muda
+  (a mediana já é insensível aos extremos). Positiva = espaço estimado para novas academias; negativa = saturada.
+  O teste 26 da gold confere a fórmula em toda linha com lacuna.
 - **População projetada:** `round(populacao × (1 + crescimento_pop_aa) ^ (ano_projecao − populacao_ano))`; ano em `parametro_ranking`.
 - **Aviso:** a coluna `estimativa` leva o texto "Estimativa simples, não é previsão garantida…" em toda linha com estimativa.
 - Sem renda (município criado depois do Censo 2022) → sem faixa, referência e lacuna; sem crescimento → sem projeção.
 - Testes 15 a 19 da gold: 5.571 municípios com coordenada, nenhuma fora do retângulo do Brasil (lat −34 a 6; lon −74,5 a −28),
   as 5 faixas com referência, nenhum município com dados completos sem lacuna, ranking inteiro com coordenada.
+
+### 5.5 Persistência × transitoriedade por sinal (v0.15)
+
+Implementa o design aprovado `docs/designs/especificacao_sinal_persistente_transitorio.md` (metáfora elefante ×
+peixe-dourado): classifica cada sinal macro como movimento **persistente** ou **transitório**, com escore auditável.
+**Camada descritiva** — semáforo (5.1), pesos e travas do ranking intactos; nenhum dado novo é ingerido.
+
+- **Onde:** função `gold.persistencia(p_indicador, p_ref, p_mensal)` + auxiliar `gold.direcao_var`, chamadas por
+  `gold.atualizar()` via `LATERAL` (3 sinais × 2 tabelas). SQL puro, sem dependência nova; janelas ancoradas na data
+  de referência do dado, não no relógio (idempotente). Ambas fora da API REST (`04_permissoes.sql`).
+- **Sinais e janelas** (parâmetros `persistencia_*` em `parametro_ranking`): Selic (BCB 432) e dólar (BCB 10813),
+  diárias — curta 30 dias, longa 365; IPCA mensal (IBGE 7060), mensal — curta 3 meses, longa 12.
+- **Método:** médias móveis simples. Direção longa = sinal de `MML(t) − MML(t − janela longa)`; direção curta =
+  sinal de `MMC(t) − MMC(t − janela curta)`. A variação é **relativa (%)** quando a média anterior > 0; senão
+  (IPCA mensal perto de zero ou negativo), usa-se a diferença absoluta em p.p. contra o mesmo limiar.
+  Direção = `estavel` quando |variação| < `persistencia_limiar_transitorio_pct` (5); senão `alta`/`queda`.
+- **Escore de persistência (0–100):** % dos `persistencia_blocos` (12) blocos da janela longa cuja direção
+  (média do bloco × média do bloco anterior, mesmo limiar) concorda com a direção longa. Diárias: blocos de
+  `floor(365/12) = 30` dias; IPCA: 1 mês por bloco. Precisa de mais um bloco antes da janela; bloco sem dado
+  conta como discordância.
+- **Cobertura:** observações presentes ÷ esperadas na janela longa. Selic: dias corridos; dólar: dias úteis
+  (aproximados por dias sem fim de semana via `silver.dim_calendario` — feriados contam como ausência, ~97% no ano);
+  IPCA: meses. Abaixo de `persistencia_cobertura_minima_pct` (80) → `dados_insuficientes`, escore e direções nulos
+  (nunca nota neutra). **Também** vira `dados_insuficientes` se faltar qualquer média necessária — ex.: janela longa
+  *anterior* vazia no início da série, mesmo com cobertura alta (por isso o teste 30 exige a implicação
+  cobertura < mínimo ⇒ `dados_insuficientes`, e não a equivalência do design).
+- **Classificação** (direções já vêm com limiar):
+
+| Direção longa | Direção curta | `classificacao` |
+|---|---|---|
+| alta/queda | igual **ou estavel** | `persistente_alta` / `persistente_queda` |
+| alta/queda | oposta | `reversao_curta` |
+| estavel | alta/queda | `pico_transitorio` |
+| estavel | estavel | `estavel` |
+| — | cobertura < mínimo ou média faltante | `dados_insuficientes` |
+
+  A célula "longa em movimento + curta estável" não existia na tabela do design; resolvida como `persistente_<longa>`
+  (movimento de fundo confirmado, curto sem força contra ele) e documentada aqui.
+- **Colunas** (15 por tabela, em `gold.contexto_macro` e `gold.momento_atual`): por sinal (`selic_`, `dolar_`, `ipca_`):
+  `_classificacao` (text, obrigatória), `_escore_persistencia` numeric(5,1) (nulo sse `dados_insuficientes`),
+  `_direcao_longa`/`_direcao_curta` (text, nulas sse `dados_insuficientes`), `_cobertura_pct` numeric(5,1).
+- **Ancoragem:** `contexto_macro` usa o último dia com dado de cada mês (`selic_ultima_data`, `dolar_ultimo_data`;
+  IPCA: o próprio mês); `momento_atual` usa `ref_juros`, `ref_cambio` e o último mês publicado do IPCA mensal.
+- **Testes da gold 27 a 31:** escore 0–100 e nulo sse `dados_insuficientes`; classificação no domínio fechado;
+  direções coerentes com a classificação; cobertura 0–100 e abaixo do mínimo ⇒ `dados_insuficientes`; nenhum sinal
+  do momento atual como `dados_insuficientes` (o job diário mantém o histórico fresco). A unicidade por sinal + data
+  (regra 6 do design) é estrutural: PK `mes`/linha única. O limite de nulos por sinal (regra 5 do design) é coberto
+  pelas regras de coerência acima — um percentual fixo reprovaria o início legítimo das séries.
+- **Exportação e contrato:** `exportar_site.py` usa `SELECT *` — as colunas novas fluem para JSON/Parquet sem mudança;
+  `src/quality/validar.py` valida as colunas novas **só quando presentes** (snapshots anteriores à v0.15 seguem válidos).
+- **Limitações (design §10):** a MML de 365 dias reage devagar (o escore pode levar semanas para cair); o escore
+  descreve o passado, não é probabilidade nem previsão; limiares 5% e 80% vivem em parâmetros e podem ser ajustados.
 
 ## 6. Limite da API do IBGE e estratégia de lotes
 
@@ -562,7 +639,7 @@ validar `content-type: application/json`, `User-Agent` próprio do projeto e `tr
 
 ## 7. Carga de dados novos (incremental)
 
-| Fonte | Carga inicial | Carga incremental (semanal) |
+| Fonte | Carga inicial | Carga incremental |
 |---|---|---|
 | Localidades | 1 chamada por recurso | recarga completa (barata); a silver atualiza por `UPSERT` |
 | Agregados anuais (6579, 5938, 9418, 9509) | 1 chamada por ano | `GET /{agregado}/periodos` → compara `id` e `modificacao` com `bronze.vw_ultimo_periodo` (filtrada pela própria `origem_carga`) → baixa só período **novo** ou **modificado** |
@@ -572,6 +649,13 @@ validar `content-type: application/json`, `User-Agent` próprio do projeto e `tr
 
 Depois de gravar na bronze, a execução roda `silver` → `gold` só se houve resposta nova; senão registra `status = 'sem_novidade'`.
 As regras desta seção e da seção 6 (lotes, limites, janelas, retry) valem **igualmente para os dois cenários** da seção 8.
+
+**Duas cadências (v0.15).** O job **diário** (todos os dias às 05:00) roda só a fonte BCB
+(`python -m src.ingestao.carga_incremental --fonte bcb`: Selic 432 e dólar 10813 na janela incremental de ~35 dias,
+mais a série mensal 433 — 3 chamadas leves) e em seguida `python -m src.transformacao.executar`, que recalcula a gold
+**mesmo sem resposta nova** (renova `calculado_em`, evita falso alerta da sentinela de idade). O job **semanal**
+(segunda às 06:00) continua completo, com o IBGE. A trava (seção 8.3) serializa os dois: se coincidirem, o segundo
+registra `ignorada_trava` e termina sem chamar as APIs.
 
 ## 8. Ingestão e automação: dois cenários
 
@@ -595,31 +679,60 @@ Um disparador HTTP interno (`infra/radar-etl/disparador.py`) executa apenas **jo
 
 | Chamada | Executa |
 |---|---|
-| `POST /rodar/cenario-a` | `python -m src.ingestao.carga_incremental --disparado-por agenda_n8n` e, se der certo, `python -m src.transformacao.executar` (com a trava do banco pega de novo) |
+| `POST /rodar/cenario-a` | `python -m src.ingestao.carga_incremental --disparado-por agenda_n8n` e, se der certo, `python -m src.transformacao.executar` (com a trava do banco pega de novo); **assíncrono (v0.15)**: devolve `202` + `job_id` na hora e roda o job em thread |
+| `POST /rodar/cenario-a-diario` | `python -m src.ingestao.carga_incremental --fonte bcb --disparado-por agenda_n8n` + `python -m src.transformacao.executar`; job diário leve (seção 7), com a mesma trava e heartbeat do cenário A; resposta síncrona (job curto, ~1 min) |
 | `POST /rodar/transformar` | só `python -m src.transformacao.executar`; usado pelo cenário B e só aceito com a trava em `em_uso_por = 'n8n'` (senão 409 `sem_trava`) |
+| `GET /job/<id>` | estado (`em_andamento` \| `concluido`) e, quando concluído, o resultado do job assíncrono (`codigo_http` + corpo); registro em memória dos últimos 50 jobs |
 | `GET /saude` | `livre` ou `ocupado` (um job por vez no container) |
 
-Os `POST` exigem o header `X-Radar-Token`, guardado no n8n como credencial *Header Auth*. A resposta é síncrona (JSON com
-`status`, etapas e código de saída de cada script, resumo de `bronze.execucao`, duração e commit): **200** sucesso,
-**409** ocupado ou trava, **500** erro, **401** token.
+Os `POST` e o `GET /job` exigem o header `X-Radar-Token`, guardado no n8n como credencial *Header Auth*.
+Códigos comuns: **200** sucesso, **409** ocupado ou trava, **500** erro, **401** token, **429** muitos disparos
+(30 por minuto por IP, com `Retry-After`).
+
+**Contrato assíncrono do cenário A semanal (v0.15):** a carga incremental completa pode passar de qualquer timeout HTTP
+razoável, então o `POST /rodar/cenario-a` não segura a conexão: devolve **202** com `{job, job_id, status: "aceito", consulta}`
+e roda o job em segundo plano (mesma trava local, mesma trava do banco com heartbeat). O resultado — o mesmo JSON de antes
+(`status`, etapas e código de saída de cada script, resumo de `bronze.execucao`, duração e commit) — fica no registro do
+disparador e sai no `GET /job/<id>` quando `estado = "concluido"`. Se já houver job rodando, o POST devolve **409** na hora.
+O registro é em memória: reiniciar o container apaga os `job_id` (o resultado da rodada continua em `bronze.execucao` e nos
+logs em `/logs`). Os jobs curtos (`cenario-a-diario`, `transformar`) seguem **síncronos**, com resposta única.
 
 Workflow **Radar · Cenário A** (`n8n/radar-expansao-cenario-a.json`):
 
 ```mermaid
 flowchart LR
     T["Schedule Trigger<br/>segunda 06:00"] --> S["GET /saude"]
-    S -- livre --> P["POST /rodar/cenario-a<br/>timeout 15 min"]
-    P -- 200 --> OK["Resumo do sucesso"]
-    P -- "409 / erro" --> R["Postgres: registra em<br/>bronze.execucao"]
+    S -- livre --> P["POST /rodar/cenario-a<br/>timeout 30 s"]
+    P -- "202 + job_id" --> C["GET /job/id<br/>a cada 30 s, até 120×"]
+    C -- concluido --> J["Resultado do job<br/>(codigo_http real)"]
+    C -- "em_andamento" --> W["Wait 30 s"] --> C
+    C -- "~60 min sem concluir" --> R
+    J -- 200 --> OK["Resumo do sucesso"]
+    J -- "erro" --> R["Postgres: registra em<br/>bronze.execucao"]
+    P -- "409 / erro" --> R
     S -- "ocupado / fora" --> R
     R -- 409 --> F["Fim sem rodar"]
     R -- erro --> E["Stop and Error"]
     P -.-> B[("bronze · origem_carga = 'python'<br/>→ silver → gold")]
 ```
 
+O laço de polling tolera falha pontual do `GET` (o container pode estar reiniciando): consulta que falha conta como
+tentativa e o laço segue. Esgotadas ~60 min (120 consultas de 30 s), o workflow registra erro em `bronze.execucao` e falha —
+o job pode continuar no container; antes de novo disparo, conferir o log em `/logs` e a trava (o `/saude` responde `ocupado`).
+
+Workflow **Radar · Cenário A · diário** (`n8n/radar-expansao-cenario-a-diario.json`, v0.15): todos os dias às 05:00,
+`GET /saude` → `POST /rodar/cenario-a-diario` (síncrono, timeout de 10 min) → registra o resultado em `bronze.execucao`,
+como o semanal.
+
+**Alerta ativo de falha (v0.15):** error workflow **Radar · Cenário A · erro** (`n8n/radar-expansao-cenario-a-erro.json`),
+configurado nos dois workflows do A (semanal e diário). Registra a falha em `bronze.execucao` com `recurso = 'alerta_falha'`
+e **notifica** num webhook compatível com Slack/Discord, cuja URL o squad configura dentro do n8n (marcador
+`<URL_DO_WEBHOOK_DE_ALERTA>` no nó *Monta o alerta*; sem canal configurado, fica só o registro). Ele **não solta a trava**:
+a trava é do container, renovada por heartbeat (seção 8.3); soltá-la aqui poderia liberar uma carga ainda viva.
+
 - `src/ingestao/` faz as chamadas com `requests` (timeout, 3 tentativas, validação de `content-type`) e grava na bronze.
-- Carga inicial (milhares de municípios, chamadas de até 22 s): roda à mão no container, fora do disparo síncrono do n8n.
-  A incremental semanal cabe no disparo (timeout do nó HTTP de ~15 min).
+- Carga inicial (milhares de municípios, chamadas de até 22 s): roda à mão no container, fora do disparo do n8n.
+  A incremental semanal roda pelo contrato assíncrono acima — nenhum timeout HTTP limita a duração da carga.
 - No servidor o container usa `TZ=America/Sao_Paulo` e o papel `etl_radar`.
 
 ### 8.2 Cenário B — ingestão no próprio n8n
@@ -653,24 +766,29 @@ flowchart LR
   execução bem-sucedida; o JSON não fica acumulado na execução principal.
 - **Retry:** nó *HTTP Request* com 3 tentativas e espera de 4 s; 404 do BCB = "nada novo"; resposta que não é JSON = erro.
 - **Trava:** pega no início e solta no fim, inclusive quando chamadas falham (o fluxo segue e marca erro só depois de soltar).
-  Se o workflow quebrar no meio, o error workflow solta a trava e fecha as execuções abertas; numa execução manual, a trava
-  expira sozinha em 2 horas.
+  Se o workflow quebrar no meio, o error workflow solta a trava, fecha as execuções abertas e **notifica a falha** (v0.15,
+  mesmo esquema de webhook do cenário A, seção 8.1); numa execução manual, a trava expira sozinha em 2 horas.
 - **Transformação:** só se houve resposta nova, pelo `POST /rodar/transformar` do container (seção 8.1) — a mesma regra SQL do A.
 - Credenciais do n8n: Postgres com o papel `etl_radar` e *Header Auth* do token; nenhuma vai nos arquivos exportados.
 
 ### 8.3 Convivência dos cenários: trava e agenda
 
-- **Agendas diferentes:** cenário A na segunda às 06:00 (ativo); cenário B na segunda às 07:00, desligado por padrão (roda manual, para demonstração e comparação).
+- **Agendas diferentes:** job diário leve do BCB todos os dias às 05:00 (ativo); cenário A completo na segunda às 06:00 (ativo);
+  cenário B na segunda às 07:00, desligado por padrão (roda manual, para demonstração e comparação).
 - **Trava de carga:** toda execução, nos dois cenários, começa tentando pegar a trava e só segue se conseguir. Se não conseguir,
   registra `status = 'ignorada_trava'` em `bronze.execucao` e termina sem chamar as APIs. A trava vale entre processos e
-  conexões diferentes (Python e nó Postgres do n8n) e expira sozinha se um processo morrer no meio.
+  conexões diferentes (Python e nó Postgres do n8n).
+- **Lease com heartbeat (v0.15):** `desde` é a data da **última renovação**, não do início da carga. O dono renova a trava
+  enquanto trabalha — no Python, uma thread do disparador chama `renovar_trava` a cada 60 s; no cenário B, o nó Postgres
+  *Renova a trava (lease)* do sub-workflow de cada chamada faz o mesmo `UPDATE`. Assim uma carga longa legítima nunca perde
+  a trava, e a expiração de 2 h **sem renovação** significa processo morto, não carga demorada.
 
 ```sql
 CREATE TABLE bronze.trava_carga (
     trava_id      smallint PRIMARY KEY DEFAULT 1 CHECK (trava_id = 1),  -- uma única linha
     em_uso_por    text,                                                 -- 'python' | 'n8n' | nulo = livre
     rodada_id     uuid,
-    desde         timestamptz
+    desde         timestamptz                                           -- última renovação (heartbeat)
 );
 INSERT INTO bronze.trava_carga (trava_id) VALUES (1);
 
@@ -678,7 +796,12 @@ INSERT INTO bronze.trava_carga (trava_id) VALUES (1);
 UPDATE bronze.trava_carga
 SET em_uso_por = :origem_carga, rodada_id = :rodada_id, desde = now()
 WHERE trava_id = 1
-  AND (em_uso_por IS NULL OR desde < now() - interval '2 hours')   -- expira trava esquecida
+  AND (em_uso_por IS NULL OR desde < now() - interval '2 hours')   -- 2 h sem heartbeat = processo morto
+RETURNING trava_id;
+
+-- Renovar a trava (heartbeat: a cada 60 s no Python; a cada chamada no cenário B)
+UPDATE bronze.trava_carga SET desde = now()
+WHERE trava_id = 1 AND rodada_id = :rodada_id AND em_uso_por = :origem_carga
 RETURNING trava_id;
 
 -- Soltar a trava (no fim, inclusive no caminho de erro)
@@ -751,6 +874,11 @@ branch `junior`, arquivo `src/app/app.py`), lendo a gold ao vivo pela API REST. 
   o app lê **todas** as tabelas dos JSON da gold em `site/dados/` (os mesmos do site, formato colunar `{colunas, linhas}`,
   contrato em `site/dados/README.md`) e mostra no topo de toda página o aviso **"Dados de <data>"** (campo `gerado_em` de
   `site/dados/meta.json`) com o motivo. A mensagem nunca exibe o endereço da API.
+- **Sentinela de idade (v0.15):** nos **dois** caminhos (API viva e cópia), o app compara a data de cálculo da gold
+  (`calculado_em` mais recente do ranking; na cópia, `gerado_em` do `meta.json`) com `idade_maxima_gold_dias` de
+  `gold.parametro_ranking` (hoje 3 dias). Passou do limite → faixa de alerta em todas as páginas: o job diário pode estar
+  parado, confira as execuções do n8n. Sem falso positivo em `sem_novidade` legítimo: o job diário recalcula a gold mesmo
+  sem resposta nova (seção 7), renovando `calculado_em`. Sem data legível, o alerta não dispara (o aviso de fonte já cobre a cópia).
 - **Semáforo exibido:** `gold.momento_atual` (uma linha, com as datas de referência e o alerta de câmbio). Se a tabela não
   existir na fonte lida (cópia antiga), o app mostra o último mês fechado de `gold.momento_expansao` e diz isso na tela.
   `momento_atual` é **opcional** na leitura: a falta dela não derruba a API nem a cópia. Cada selo de sinal mostra a data do
@@ -777,7 +905,8 @@ Não há proxy de acesso na frente da API; a proteção fica em camadas no próp
 | Schemas | a API expõe só `gold`; pedir `bronze` ou `silver` devolve erro |
 | RLS | ligado em todas as tabelas da gold, com política só de leitura para `web_leitor` |
 | Escrita | `POST`/`PATCH`/`DELETE` com o token de leitura → 403 |
-| Abuso | limite de requisições (rate limit) no endereço da API |
+| Abuso | RPC de bairros serializa a quota por advisory lock; o disparador ETL limita POST por IP e devolve 429 |
+| Frontend | snapshots validam schema e idade; dados textuais passam por escape antes de HTML; CDNs usam SRI |
 | Segredos | `apikey` e token ficam em `st.secrets` no servidor do Streamlit; nunca chegam ao navegador do visitante |
 
 **Studio e n8n não têm endereço público**: a administração é feita só por túnel SSH. O endereço da API fica apenas no `.env` e
@@ -830,7 +959,7 @@ Variáveis (modelo em `.env.example` e `.streamlit/secrets.toml.example`):
 |---|---|
 | `DB_HOST`, `DB_PORT`, `DB_NAME` | endereço, porta e banco do Postgres (no computador do dev: `localhost`, `5432`, `postgres`) |
 | `DB_USER`, `DB_PASSWORD` | papel `etl_radar` e sua senha (só no `.env`, nunca no repositório) |
-| `DB_SSLMODE` | modo SSL do driver: `prefer` (padrão), `require` ou `disable` — **configurável, não fixo no código** |
+| `DB_SSLMODE` | modo SSL do driver: `require` (padrão seguro), `verify-full` ou `disable` (somente rede Docker interna) — configurável |
 | `SUPABASE_URL` | endereço da API REST do Supabase |
 | `SUPABASE_ANON_KEY` | chave anônima do Supabase (exigida pelo gateway; sozinha não lê nada) |
 | `SUPABASE_CHAVE_LEITURA` | token do papel `web_leitor` (somente leitura na gold) |

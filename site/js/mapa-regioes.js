@@ -3,7 +3,7 @@
 // As áreas são pintadas pela nota média das cidades avaliadas no recorte; cada cidade é um ponto laranja.
 
 import { NOMES_UF, REGIOES } from "./indicadores.js";
-import { compacto, decimal, inteiro } from "./formato.js";
+import { compacto, decimal, htmlSeguro, inteiro, percentualSeguro } from "./formato.js";
 import { feicoes, objetoDe } from "./geo.js";
 import { conteudoDica, esconderDica, mostrarDica } from "./dica.js";
 
@@ -216,7 +216,7 @@ export function criarMapaRegioes({ topos, estado, aoSelecionar, menu = null }) {
   const trilha = document.getElementById("mapa-trilha");
   function desenharTrilha(u) {
     const lista = cadeia(u);
-    trilha.innerHTML = lista.map((x, i) => `<button type="button" data-i="${i}" ${i === lista.length - 1 ? 'aria-current="true"' : ""}>${x.nivel === "uf" ? x.sigla : x.nome}</button>`).join("");
+    trilha.innerHTML = lista.map((x, i) => `<button type="button" data-i="${i}" ${i === lista.length - 1 ? 'aria-current="true"' : ""}>${htmlSeguro(x.nivel === "uf" ? x.sigla : x.nome)}</button>`).join("");
     trilha.onclick = (e) => { const b = e.target.closest("button"); if (b) mostrar(lista[Number(b.dataset.i)]); };
   }
 
@@ -231,14 +231,14 @@ export function criarMapaRegioes({ topos, estado, aoSelecionar, menu = null }) {
   const resumo = document.getElementById("explorar-resumo");
   const lista = document.getElementById("explorar-lista");
   function desenharResumo(u) {
-    resumo.innerHTML = `<p class="nivel">${NOME_NIVEL[u.nivel]}</p><h4>${u.nome}</h4>
+    resumo.innerHTML = `<p class="nivel">${htmlSeguro(NOME_NIVEL[u.nivel])}</p><h4>${htmlSeguro(u.nome)}</h4>
       <dl><div><dt>Cidades avaliadas</dt><dd>${inteiro(u.n)}</dd></div>
       <div><dt>Nota média</dt><dd>${u.n ? decimal(u.media, 1) : "—"}</dd></div>
       <div><dt>População</dt><dd>${u.n ? compacto(u.populacao) : "—"}</dd></div>
-      <div><dt>Líder</dt><dd style="font-size:1.2rem">${u.lider ? u.lider.municipio_nome : "—"}</dd></div></dl>`;
-    lista.innerHTML = u.cidades.slice(0, 10).map((c) => `<li><button type="button" data-id="${c.municipio_id}">
-      <span class="nome">${c.municipio_nome}<small>${c.uf_sigla} · ${c.ranking.posicao_brasil}º</small></span>
-      <span class="trilho"><i style="width:${c.ranking.nota_final}%"></i></span><span class="v">${decimal(c.ranking.nota_final, 1)}</span></button></li>`).join("")
+      <div><dt>Líder</dt><dd style="font-size:1.2rem">${u.lider ? htmlSeguro(u.lider.municipio_nome) : "—"}</dd></div></dl>`;
+    lista.innerHTML = u.cidades.slice(0, 10).map((c) => `<li><button type="button" data-id="${htmlSeguro(c.municipio_id)}">
+      <span class="nome">${htmlSeguro(c.municipio_nome)}<small>${htmlSeguro(c.uf_sigla)} · ${htmlSeguro(c.ranking.posicao_brasil)}º</small></span>
+      <span class="trilho"><i style="width:${percentualSeguro(c.ranking.nota_final)}%"></i></span><span class="v">${decimal(c.ranking.nota_final, 1)}</span></button></li>`).join("")
       || `<li class="discreto">Nenhuma cidade com 50 mil habitantes ou mais neste recorte.</li>`;
   }
   lista.addEventListener("click", (e) => { const b = e.target.closest("button[data-id]"); if (b) aoSelecionar(Number(b.dataset.id)); });
@@ -261,21 +261,21 @@ export function criarMapaRegioes({ topos, estado, aoSelecionar, menu = null }) {
     <div><b>${decimal(u.media, 1)}</b><span>nota média</span></div><div><b>${compacto(u.populacao)}</b><span>habitantes</span></div></div>`;
   const passos = [
     { u: brasil, nivel: "01 · Brasil", titulo: `${inteiro(brasil.n)} cidades no radar`,
-      texto: `Todas as cidades com 50 mil habitantes ou mais, nas 5 regiões. A mais bem colocada é ${brasil.lider.municipio_nome} (${brasil.lider.uf_sigla})${estado.recomendadas.length ? `; os pontos verdes são as ${estado.recomendadas.length} unidades recomendadas` : ""}.` },
-    { u: regiao, nivel: "02 · Região", titulo: `${regiao.nome} na frente`,
-      texto: `É a região com a maior nota média entre as cidades avaliadas. Líder: ${regiao.lider.municipio_nome} (${regiao.lider.uf_sigla}).` },
-    { u: uf, nivel: "03 · Estado", titulo: uf.nome,
-      texto: `O estado com a maior nota média da região (entre os que têm 3 ou mais cidades avaliadas). Líder: ${uf.lider.municipio_nome}.` },
-    { u: inter, nivel: "04 · Região intermediária", titulo: inter.nome,
+      texto: `Todas as cidades com 50 mil habitantes ou mais, nas 5 regiões. A mais bem colocada é ${htmlSeguro(brasil.lider.municipio_nome)} (${htmlSeguro(brasil.lider.uf_sigla)})${estado.recomendadas.length ? `; os pontos verdes são as ${htmlSeguro(estado.recomendadas.length)} unidades recomendadas` : ""}.` },
+    { u: regiao, nivel: "02 · Região", titulo: htmlSeguro(`${regiao.nome} na frente`),
+      texto: `É a região com a maior nota média entre as cidades avaliadas. Líder: ${htmlSeguro(regiao.lider.municipio_nome)} (${htmlSeguro(regiao.lider.uf_sigla)}).` },
+    { u: uf, nivel: "03 · Estado", titulo: htmlSeguro(uf.nome),
+      texto: `O estado com a maior nota média da região (entre os que têm 3 ou mais cidades avaliadas). Líder: ${htmlSeguro(uf.lider.municipio_nome)}.` },
+    { u: inter, nivel: "04 · Região intermediária", titulo: htmlSeguro(inter.nome),
       texto: `Dentro do estado, a região intermediária do IBGE com a maior nota média — o polo que organiza as cidades ao redor.` },
-    { u: imed, nivel: "05 · Região imediata", titulo: imed.nome,
-      texto: `O menor recorte do IBGE: as cidades que dividem o mesmo comércio e serviços do dia a dia. Líder: ${imed.lider.municipio_nome}.` },
+    { u: imed, nivel: "05 · Região imediata", titulo: htmlSeguro(imed.nome),
+      texto: `O menor recorte do IBGE: as cidades que dividem o mesmo comércio e serviços do dia a dia. Líder: ${htmlSeguro(imed.lider.municipio_nome)}.` },
   ];
   const container = document.getElementById("mapa-passos");
   const final = document.getElementById("explorar");
   for (const [i, p] of passos.entries()) {
     final.insertAdjacentHTML("beforebegin", `<div class="passo" data-passo="${i}"><div class="passo__cartao">
-      <p class="passo__nivel">${p.nivel}</p><h3>${p.titulo}</h3><p>${p.texto}</p>${numeros(p.u)}</div></div>`);
+      <p class="passo__nivel">${htmlSeguro(p.nivel)}</p><h3>${p.titulo}</h3><p>${p.texto}</p>${numeros(p.u)}</div></div>`);
   }
   const observador = new IntersectionObserver((entradas) => {
     for (const e of entradas) {

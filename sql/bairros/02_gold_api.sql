@@ -93,8 +93,11 @@ BEGIN
         RETURN;
     END IF;
 
+    -- Serializa a janela de quota: sem isso duas chamadas simultaneas podem
+    -- passar pelos COUNTs e ultrapassar os limites da fila.
+    PERFORM pg_advisory_xact_lock(2100101);
+
     -- ja calculado, dentro da validade e com a base de academias vigente: nao entra na fila
-    -- (resultado "pendente" feito antes da carga do CNPJ, ou com base de outro mes, pode ser pedido de novo)
     IF EXISTS (SELECT 1 FROM bairros.resumo r
                 WHERE r.cod_municipio = v_cod AND r.processado_em > now() - validade AND r.escala_padrao IS NOT NULL
                   AND coalesce(r.data_base_cnpj, '') = coalesce((SELECT max(a.data_referencia) FROM bairros.academia a), '')) THEN

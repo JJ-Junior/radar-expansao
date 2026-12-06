@@ -44,6 +44,156 @@ RETURNS text LANGUAGE sql IMMUTABLE AS $$
                 ELSE 'Esperar' END
 $$;
 
+-- Persistencia x transitorio (v0.15, prd 5.2; spec 5.5) ------------------------
+-- Direcao da variacao entre duas medias, com limiar: variacao relativa (%) quando
+-- a media anterior > 0; senao (IPCA mensal perto de zero), diferenca absoluta em
+-- p.p. comparada ao mesmo limiar. Nula se alguma media falta.
+CREATE OR REPLACE FUNCTION gold.direcao_var(p_media numeric, p_media_antes numeric, p_limiar numeric)
+RETURNS text LANGUAGE sql IMMUTABLE AS $$
+    SELECT CASE
+        WHEN p_media IS NULL OR p_media_antes IS NULL THEN NULL
+        WHEN abs(CASE WHEN p_media_antes > 0 THEN (p_media / p_media_antes - 1) * 100
+                      ELSE p_media - p_media_antes END) < p_limiar THEN 'estavel'
+        WHEN p_media > p_media_antes THEN 'alta'
+        ELSE 'queda' END
+$$;
+
+-- Classificacao de um sinal macro numa data de referencia (janelas ancoradas no
+-- dado, nao no relogio). Parametros em gold.parametro_ranking (persistencia_*).
+-- cobertura = observacoes presentes / esperadas na janela longa (dolar: dias
+-- uteis ~ dias sem fim de semana; feriados contam como ausencia, ~97% no ano).
+-- dados_insuficientes quando a cobertura fica abaixo do minimo OU falta alguma
+-- das medias necessarias (ex.: janela longa anterior vazia no inicio da serie).
+CREATE OR REPLACE FUNCTION gold.persistencia(p_indicador text, p_ref date, p_mensal boolean)
+RETURNS TABLE (classificacao text, escore_persistencia numeric,
+               direcao_longa text, direcao_curta text, cobertura_pct numeric)
+LANGUAGE plpgsql STABLE AS $$
+DECLARE
+    v_curta_d  integer;  v_longa_d  integer;
+    v_curta_m  integer;  v_longa_m  integer;
+    v_limiar   numeric;  v_cob_min  numeric;  v_blocos integer;
+    v_curta    integer;  v_longa    integer;  v_tam    integer;
+    v_obs      bigint;   v_esperado bigint;
+    v_mml      numeric;  v_mml_antes numeric;
+    v_mmc      numeric;  v_mmc_antes numeric;
+    v_dir_l    text;     v_dir_c    text;
+    v_concordam bigint;
+BEGIN
+    SELECT max(valor) FILTER (WHERE parametro = 'persistencia_janela_curta_dias'),
+           max(valor) FILTER (WHERE parametro = 'persistencia_janela_longa_dias'),
+           max(valor) FILTER (WHERE parametro = 'persistencia_janela_curta_meses'),
+           max(valor) FILTER (WHERE parametro = 'persistencia_janela_longa_meses'),
+           max(valor) FILTER (WHERE parametro = 'persistencia_limiar_transitorio_pct'),
+           max(valor) FILTER (WHERE parametro = 'persistencia_cobertura_minima_pct'),
+           max(valor) FILTER (WHERE parametro = 'persistencia_blocos')
+      INTO v_curta_d, v_longa_d, v_curta_m, v_longa_m, v_limiar, v_cob_min, v_blocos
+      FROM gold.parametro_ranking;
+    v_limiar := coalesce(v_limiar, 5);
+    v_cob_min := coalesce(v_cob_min, 80);
+    v_blocos := coalesce(v_blocos, 12);
+
+    classificacao := 'dados_insuficientes';
+    escore_persistencia := NULL; direcao_longa := NULL; direcao_curta := NULL;
+    cobertura_pct := 0;
+    IF p_ref IS NULL THEN
+        RETURN NEXT; RETURN;
+    END IF;
+
+    IF p_mensal THEN
+        v_curta := coalesce(v_curta_m, 3);  v_longa := coalesce(v_longa_m, 12);
+        v_esperado := v_longa;
+        SELECT count(*) INTO v_obs
+          FROM silver.fato_indicador_macro
+         WHERE indicador_id = p_indicador AND valor IS NOT NULL
+           AND data <= p_ref AND data > (p_ref - make_interval(months => v_longa))::date;
+        SELECT avg(valor) FILTER (WHERE data > (p_ref - make_interval(months => v_longa))::date),
+               avg(valor) FILTER (WHERE data <= (p_ref - make_interval(months => v_longa))::date),
+               avg(valor) FILTER (WHERE data > (p_ref - make_interval(months => v_curta))::date),
+               avg(valor) FILTER (WHERE data <= (p_ref - make_interval(months => v_curta))::date
+                                    AND data > (p_ref - make_interval(months => 2 * v_curta))::date)
+          INTO v_mml, v_mml_antes, v_mmc, v_mmc_antes
+          FROM silver.fato_indicador_macro
+         WHERE indicador_id = p_indicador AND valor IS NOT NULL
+           AND data <= p_ref AND data > (p_ref - make_interval(months => 2 * v_longa))::date;
+    ELSE
+        v_curta := coalesce(v_curta_d, 30);  v_longa := coalesce(v_longa_d, 365);
+        IF p_indicador = 'dolar_venda' THEN
+            SELECT count(*) INTO v_esperado
+              FROM silver.dim_calendario
+             WHERE data <= p_ref AND data > p_ref - v_longa AND NOT eh_fim_de_semana;
+        ELSE
+            v_esperado := v_longa;
+        END IF;
+        SELECT count(*) INTO v_obs
+          FROM silver.fato_indicador_macro
+         WHERE indicador_id = p_indicador AND valor IS NOT NULL
+           AND data <= p_ref AND data > p_ref - v_longa;
+        SELECT avg(valor) FILTER (WHERE data > p_ref - v_longa),
+               avg(valor) FILTER (WHERE data <= p_ref - v_longa),
+               avg(valor) FILTER (WHERE data > p_ref - v_curta),
+               avg(valor) FILTER (WHERE data <= p_ref - v_curta AND data > p_ref - 2 * v_curta)
+          INTO v_mml, v_mml_antes, v_mmc, v_mmc_antes
+          FROM silver.fato_indicador_macro
+         WHERE indicador_id = p_indicador AND valor IS NOT NULL
+           AND data <= p_ref AND data > p_ref - 2 * v_longa;
+    END IF;
+    cobertura_pct := coalesce(round(100.0 * v_obs / nullif(v_esperado, 0), 1), 0);
+
+    v_dir_l := gold.direcao_var(v_mml, v_mml_antes, v_limiar);
+    v_dir_c := gold.direcao_var(v_mmc, v_mmc_antes, v_limiar);
+    IF cobertura_pct < v_cob_min OR v_dir_l IS NULL OR v_dir_c IS NULL THEN
+        RETURN NEXT; RETURN;   -- dados_insuficientes: escore e direcoes nulos
+    END IF;
+    direcao_longa := v_dir_l;  direcao_curta := v_dir_c;
+
+    -- escore: % dos k blocos da janela longa cuja direcao (bloco x bloco anterior)
+    -- concorda com a direcao longa; precisa de mais um bloco antes da janela
+    IF p_mensal THEN
+        WITH obs AS (
+            SELECT ((extract(year FROM p_ref) - extract(year FROM data)) * 12
+                    + extract(month FROM p_ref) - extract(month FROM data))::int + 1 AS bloco, valor
+              FROM silver.fato_indicador_macro
+             WHERE indicador_id = p_indicador AND valor IS NOT NULL
+               AND data <= p_ref AND data > (p_ref - make_interval(months => v_blocos + 1))::date
+        ),
+        medias AS (SELECT bloco, avg(valor) AS media FROM obs GROUP BY bloco)
+        SELECT count(*) INTO v_concordam
+          FROM medias AS m JOIN medias AS a ON a.bloco = m.bloco + 1
+         WHERE m.bloco <= v_blocos
+           AND gold.direcao_var(m.media, a.media, v_limiar) = v_dir_l;
+    ELSE
+        v_tam := greatest(v_longa / v_blocos, 1);   -- 365/12 = 30 dias por bloco
+        WITH obs AS (
+            SELECT ((p_ref - data) / v_tam) + 1 AS bloco, valor
+              FROM silver.fato_indicador_macro
+             WHERE indicador_id = p_indicador AND valor IS NOT NULL
+               AND data <= p_ref AND data > p_ref - (v_blocos + 1) * v_tam
+        ),
+        medias AS (SELECT bloco, avg(valor) AS media FROM obs GROUP BY bloco)
+        SELECT count(*) INTO v_concordam
+          FROM medias AS m JOIN medias AS a ON a.bloco = m.bloco + 1
+         WHERE m.bloco <= v_blocos
+           AND gold.direcao_var(m.media, a.media, v_limiar) = v_dir_l;
+    END IF;
+    escore_persistencia := round(100.0 * v_concordam / v_blocos, 1);
+
+    -- tabela de classificacao do design (spec 5.5); direcoes ja vem com limiar,
+    -- entao "curta estavel + longa em movimento" = persistente (lacuna do design
+    -- resolvida e documentada no spec)
+    IF v_dir_l = 'estavel' THEN
+        classificacao := CASE WHEN v_dir_c = 'estavel' THEN 'estavel' ELSE 'pico_transitorio' END;
+    ELSIF v_dir_c = v_dir_l OR v_dir_c = 'estavel' THEN
+        classificacao := 'persistente_' || v_dir_l;
+    ELSE
+        classificacao := 'reversao_curta';
+    END IF;
+    RETURN NEXT;
+END
+$$;
+
+COMMENT ON FUNCTION gold.persistencia(text, date, boolean) IS
+    'Persistencia x transitorio de um sinal macro numa data de referencia (prd 5.2, spec 5.5).';
+
 CREATE OR REPLACE FUNCTION gold.atualizar(p_populacao_minima integer DEFAULT 50000)
 RETURNS TABLE (tabela text, linhas_gravadas bigint)
 LANGUAGE plpgsql AS $$
@@ -80,6 +230,7 @@ DECLARE
     v_ref_cambio       date;
     v_ref_juros        date;
     v_ref_inflacao     date;
+    v_ref_ipca_mensal  date;   -- ultimo mes publicado do IPCA mensal (persistencia)
     v_imediatas    integer[] := '{}';
     v_cand         record;
 BEGIN
@@ -179,7 +330,8 @@ BEGIN
     --   faixa de renda: quintis da renda domiciliar per capita do universo;
     --   densidade de referencia: mediana de academias/10 mil hab. (limitada a P5-P95)
     --   das cidades do universo da mesma faixa;
-    --   lacuna = (referencia - densidade atual limitada a P5-P95) x populacao / 10 mil;
+    --   lacuna = (referencia - densidade atual BRUTA) x populacao / 10 mil (v0.15:
+    --   sem P5-P95 na densidade atual; winsorizacao e so da nota de espaco competitivo);
     --   populacao projetada = populacao atual x (1 + crescimento anual) ^ (ano - ano atual).
     SELECT max(valor) FILTER (WHERE parametro = 'ano_projecao_populacao'),
            max(valor) FILTER (WHERE parametro = 'faixas_renda_referencia')
@@ -205,8 +357,9 @@ BEGIN
     UPDATE gold.indicadores_municipio AS i
        SET faixa_renda = f.faixa_renda,
            densidade_referencia = round(ref.densidade_referencia::numeric, 3),
-           lacuna_academias = round((ref.densidade_referencia
-                                     - least(greatest(i.academias_por_10mil_hab, v_p_inf), v_p_sup))
+           -- usa a referencia JA arredondada (a coluna gravada) para a formula do
+           -- spec fechar exatamente com os numeros publicados (teste 26)
+           lacuna_academias = round((round(ref.densidade_referencia::numeric, 3) - i.academias_por_10mil_hab)
                                     * i.populacao / 10000.0),
            ano_projecao = v_ano_projecao,
            populacao_projetada = round(i.populacao * power(1 + i.crescimento_pop_aa, v_ano_projecao - i.populacao_ano)),
@@ -324,7 +477,10 @@ BEGIN
     INSERT INTO gold.contexto_macro
         (mes, mes_parcial, selic_meta, selic_ultima_data, selic_var_12m_pp,
          dolar_medio, dolar_ultimo, dolar_ultimo_data, dolar_var_12m_pct, dolar_var_1m_pct,
-         ipca_mensal, ipca_12m)
+         ipca_mensal, ipca_12m,
+         selic_classificacao, selic_escore_persistencia, selic_direcao_longa, selic_direcao_curta, selic_cobertura_pct,
+         dolar_classificacao, dolar_escore_persistencia, dolar_direcao_longa, dolar_direcao_curta, dolar_cobertura_pct,
+         ipca_classificacao, ipca_escore_persistencia, ipca_direcao_longa, ipca_direcao_curta, ipca_cobertura_pct)
     WITH macro AS (
         SELECT indicador_id, data, date_trunc('month', data)::date AS mes, valor
           FROM silver.fato_indicador_macro WHERE valor IS NOT NULL
@@ -347,7 +503,10 @@ BEGIN
            round(d.valor, 4), du.valor, du.data,
            round((d.valor / nullif(d12.valor, 0) - 1) * 100, 2),
            round((d.valor / nullif(d1.valor, 0) - 1) * 100, 2),
-           i.valor, i12.valor
+           i.valor, i12.valor,
+           ps.classificacao, ps.escore_persistencia, ps.direcao_longa, ps.direcao_curta, ps.cobertura_pct,
+           pd.classificacao, pd.escore_persistencia, pd.direcao_longa, pd.direcao_curta, pd.cobertura_pct,
+           pi.classificacao, pi.escore_persistencia, pi.direcao_longa, pi.direcao_curta, pi.cobertura_pct
       FROM meses AS m
       LEFT JOIN selic        AS s   ON s.mes = m.mes
       LEFT JOIN selic        AS s12 ON s12.mes = (m.mes - interval '12 months')::date
@@ -356,7 +515,11 @@ BEGIN
       LEFT JOIN dolar        AS d1  ON d1.mes = (m.mes - interval '1 month')::date
       LEFT JOIN dolar_ultimo AS du  ON du.mes = m.mes
       LEFT JOIN ipca         AS i   ON i.mes = m.mes
-      LEFT JOIN ipca12       AS i12 ON i12.mes = m.mes;
+      LEFT JOIN ipca12       AS i12 ON i12.mes = m.mes
+      -- persistencia ancorada no ultimo dia com dado do mes (IPCA: o proprio mes)
+      CROSS JOIN LATERAL gold.persistencia('selic_meta', s.data, false)  AS ps
+      CROSS JOIN LATERAL gold.persistencia('dolar_venda', du.data, false) AS pd
+      CROSS JOIN LATERAL gold.persistencia('ipca_mensal', m.mes, true)    AS pi;
     GET DIAGNOSTICS v_linhas = ROW_COUNT;
     tabela := 'gold.contexto_macro'; linhas_gravadas := v_linhas; RETURN NEXT;
 
@@ -432,6 +595,8 @@ BEGIN
       FROM silver.fato_indicador_macro WHERE indicador_id = 'selic_meta' AND valor IS NOT NULL;
     SELECT max(data) INTO v_ref_inflacao
       FROM silver.fato_indicador_macro WHERE indicador_id = 'ipca_12m' AND valor IS NOT NULL;
+    SELECT max(data) INTO v_ref_ipca_mensal
+      FROM silver.fato_indicador_macro WHERE indicador_id = 'ipca_mensal' AND valor IS NOT NULL;
 
     TRUNCATE gold.momento_atual;
     INSERT INTO gold.momento_atual
@@ -440,7 +605,10 @@ BEGIN
          dolar_ultimo, dolar_media_janela, dolar_media_janela_12m_antes, dolar_var_12m_pct,
          dolar_media_janela_anterior, dolar_var_janela_pct, alerta_cambio_curto_prazo,
          ipca_12m, ipca_12m_meses_antes, ipca_desacelerando,
-         sinal_juros, sinal_inflacao, sinal_cambio, pontuacao, recomendacao, justificativa)
+         sinal_juros, sinal_inflacao, sinal_cambio, pontuacao, recomendacao, justificativa,
+         selic_classificacao, selic_escore_persistencia, selic_direcao_longa, selic_direcao_curta, selic_cobertura_pct,
+         dolar_classificacao, dolar_escore_persistencia, dolar_direcao_longa, dolar_direcao_curta, dolar_cobertura_pct,
+         ipca_classificacao, ipca_escore_persistencia, ipca_direcao_longa, ipca_direcao_curta, ipca_cobertura_pct)
     WITH dolar AS (
         SELECT data, valor FROM silver.fato_indicador_macro WHERE indicador_id = 'dolar_venda' AND valor IS NOT NULL
     ),
@@ -510,8 +678,14 @@ BEGIN
                   CASE WHEN s.var_janela < 0 THEN 'queda' WHEN s.var_janela > 0 THEN 'alta' ELSE 'variação' END,
                   silver.numero_br(abs(s.var_janela), 1), v_janela,
                   CASE WHEN s.alerta THEN ' — alerta de alta de curto prazo' ELSE '' END,
-                  s.s_cambio)
-      FROM sinais AS s;
+                  s.s_cambio),
+           ps.classificacao, ps.escore_persistencia, ps.direcao_longa, ps.direcao_curta, ps.cobertura_pct,
+           pd.classificacao, pd.escore_persistencia, pd.direcao_longa, pd.direcao_curta, pd.cobertura_pct,
+           pi.classificacao, pi.escore_persistencia, pi.direcao_longa, pi.direcao_curta, pi.cobertura_pct
+      FROM sinais AS s
+      CROSS JOIN LATERAL gold.persistencia('selic_meta', v_ref_juros, false)      AS ps
+      CROSS JOIN LATERAL gold.persistencia('dolar_venda', v_ref_cambio, false)    AS pd
+      CROSS JOIN LATERAL gold.persistencia('ipca_mensal', v_ref_ipca_mensal, true) AS pi;
     GET DIAGNOSTICS v_linhas = ROW_COUNT;
     tabela := 'gold.momento_atual'; linhas_gravadas := v_linhas; RETURN NEXT;
 
