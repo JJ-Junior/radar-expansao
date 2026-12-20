@@ -329,6 +329,12 @@ O banco é um Supabase autohospedado, sem acesso público de escrita. Quem avali
 |---|---|
 | ![Contagem de linhas das três camadas no Supabase Studio](docs/img/banco/19-studio-contagens-bronze-silver-gold.jpg) | ![Execuções automáticas do n8n no Supabase Studio](docs/img/banco/20-studio-execucoes-automaticas.jpg) |
 
+<!-- PRINTS_21_22: entram aqui, numa tabela igual à de cima, os prints do SQL Editor do Supabase Studio:
+     21) docs/img/banco/21-rastreio-recife-gold-silver-bronze.jpg: a consulta de rastreio da seção 3.3 com o resultado
+         (Recife: nota de mercado na gold → população na silver com o bronze_id → a chamada ao IBGE na bronze);
+     22) docs/img/banco/22-bronze-linha-com-payload.jpg: a linha de bronze.api_resposta dessa chamada, com fonte,
+         endpoint, parâmetros, URL, data de ingestão, hash e o payload JSON como veio da API. -->
+
 3. **As consultas**, que qualquer pessoa com acesso de leitura roda no SQL Editor. Além do rastreio da gold até a bronze
    (seção 3.3), estas duas geram os prints acima:
 
