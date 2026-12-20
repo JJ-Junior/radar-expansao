@@ -239,8 +239,8 @@ duplica fatos quando as duas origens trazem o mesmo dado. Comparação completa 
 | ![Resumo do sucesso](docs/img/n8n/06-no-resumo-do-sucesso-silver-gold.jpg) | ![Execução do job diário](docs/img/n8n/07-cenario-a-diario-execucao-sucesso.jpg) |
 | **Resumo do diário: 3 séries do BCB `sem_novidade` (já atualizadas às 11:32), silver e gold recalculadas** | **Alerta de falha: registra em `bronze.execucao` e avisa no Telegram; teste controlado em 20/12 11:55, todos os nós em verde** |
 | ![Resumo do job diário](docs/img/n8n/08-cenario-a-diario-resumo-bcb-silver-gold.jpg) | ![Workflow de alerta de falha com o Telegram](docs/img/n8n/11-cenario-a-erro-com-telegram-teste-ok.jpg) |
-| **Nó do Telegram: a mensagem chegou ao grupo do squad (teste de 20/12 12:00); a API respondeu `ok: true` (identificadores tarjados)** | |
-| ![Nó que avisa no Telegram](docs/img/n8n/12-no-avisa-no-telegram-tarjado.jpg) | |
+| **Nó do Telegram: a mensagem chegou ao grupo do squad (teste de 20/12 12:00); a API respondeu `ok: true` (identificadores tarjados)** | **Alerta de falha recebido no grupo do squad no Telegram (20/12 12:00; usuário do bot e link tarjados)** |
+| ![Nó que avisa no Telegram](docs/img/n8n/12-no-avisa-no-telegram-tarjado.jpg) | ![Alerta de falha recebido no grupo do squad no Telegram](docs/img/n8n/13-telegram-grupo-alerta-recebido.png) |
 
 ![Lista de execuções do n8n](docs/img/n8n/10-lista-de-execucoes.jpg)
 
