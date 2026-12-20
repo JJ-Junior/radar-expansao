@@ -63,6 +63,9 @@
 - **Riqueza local (10%)** inclui a **tendência** do PIB per capita: se a população cresce mais que a economia, a cidade está empobrecendo. A tendência é o **crescimento médio anual composto (CAGR)** entre o primeiro e o último ano de uma janela de 5 anos do PIB (hoje 2019 → 2023). A janela atravessa a pandemia (2020), quando muitos municípios caíram e depois se recuperaram; por isso usamos a **taxa média do período**, que não é distorcida pelo tombo e pela retomada de anos isolados, e não a variação ano a ano.
 - **Mercado formal (5%)** é um ajuste fino: salário formal mais alto indica renda mais estável para uma mensalidade recorrente.
 
+**Versão dos pesos:** definidos na v0.4 deste documento e mantidos sem alteração até a versão atual. Por isso a gold e
+a página de metodologia mostram `prd-v0.4` em `versao_pesos`.
+
 ### 4.1 Regras de cálculo
 
 **Dado faltante — redistribuição do peso.** Se um município não tem dado para um critério, o peso desse critério é **redistribuído proporcionalmente** entre os critérios que ele tem: a nota final é a soma de `peso × nota` dos critérios disponíveis dividida pela soma dos pesos disponíveis. Exemplo: sem dado de salário médio (5%), os outros critérios passam a valer 95% e são reescalados para somar 100%. O município fica marcado como **"dados incompletos"** no dashboard, com a lista do que faltou. Assim a falta de dado não ajuda nem prejudica artificialmente a cidade (uma nota neutra de 50 puxaria para o meio cidades muito boas ou muito ruins).
@@ -185,17 +188,22 @@ O squad usa estas perguntas para checar se o ranking faz sentido para **este** c
 
 Fase 2 do projeto: início em 18/11/2026, **entrega em 20/12/2026**.
 
-| Datas | Marco |
-|---|---|
-| 26–28/11 | Repositório criado · prd.md, spec.md e agents.md revisados · Supabase criado com os schemas bronze, silver e gold |
-| 29/11–03/12 | Bronze: ingestão de localidades, população, PIB, IPCA, Censo 2022, Cadastro Central de Empresas, Selic e dólar |
-| 04–08/12 | Silver: modelo estrela (dimensões de região, UF, município e calendário; fatos municipais e macroeconómicos) |
-| a partir de 06/12 | Automação no n8n em paralelo: agenda semanal + checagem de período novo |
-| 09–11/12 | Gold: indicadores por município, ranking de expansão, contexto macro e semáforo do momento |
-| 12–14/12 | Dashboard Streamlit publicado no Streamlit Cloud |
-| 15–17/12 | README com prints · pasta `prompts/` revisada · revisão final do repositório |
-| 18–19/12 | Apresentação (até 6 slides) + ensaio + folga para imprevistos |
-| **20/12** | **Entrega** |
+O cronograma abaixo foi o **plano inicial**. A coluna "Realizado" vem das datas dos commits no GitHub: com o
+planejamento escrito e as regras do `agents.md` prontas, o assistente de IA acelerou a construção, e as camadas saíram
+no mesmo dia, uma depois da outra, sempre com o `spec.md` e os registros de `prompts/` atualizados a cada etapa.
+
+| Marco | Planejado | Realizado |
+|---|---|---|
+| Repositório · prd.md, spec.md e agents.md · schemas bronze, silver e gold | 26–28/11 | 26/11 (primeiros commits: docs antes do código) |
+| Bronze: ingestão do IBGE e do BCB em lotes, com incremental | 29/11–03/12 | 26/11 |
+| Silver: modelo estrela e testes de qualidade | 04–08/12 | 26/11 |
+| Gold: indicadores, ranking, contexto macro e semáforo | 09–11/12 | 26/11 (trava de renda e simulador no mesmo dia) |
+| Dashboard Streamlit | 12–14/12 | 26/11 (código) · 27/11 (publicado no Streamlit Cloud) |
+| Automação no n8n: agenda + checagem de período novo | a partir de 06/12 | 27/11 (cenário A agendado, cenário B validado); 1ª rodada automática em 30/11 |
+| Revisão do spec (v0.15): job diário, alerta de falha, CI de qualidade e segurança | — | 05/12 |
+| README com prints · `prompts/` revisada · revisão final | 15–17/12 | 20/12 |
+| Apresentação (até 6 slides) | 18–19/12 | 20/12 |
+| **Entrega** | **20/12** | **20/12** |
 
 ## 9. Como saber que deu certo
 

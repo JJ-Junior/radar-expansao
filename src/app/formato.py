@@ -57,6 +57,7 @@ DOLAR_QUAL_E_QUAL = ("Qual dólar é qual: o semáforo usa a **média dos últim
 # ====================================================================
 
 import pandas as pd
+import streamlit as st
 
 REGIOES = {
     "N": "Norte",
@@ -185,6 +186,26 @@ def numero(valor, casas: int = 0) -> str:
         return TRACO
     texto = f"{float(valor):,.{casas}f}"
     return texto.replace(",", "§").replace(".", ",").replace("§", ".")
+
+
+def tabela_br(df: pd.DataFrame, colunas: list[str], casas: dict[str, int], barras: dict[str, str] | None = None):
+    """Tabela para st.dataframe com numeros no padrao brasileiro (1.234,5).
+
+    casas: coluna -> casas decimais, escritas pelo Styler (a ordenacao continua numerica).
+    barras: coluna_da_barra -> coluna de origem (copia a nota para desenhar so a barra ao lado).
+    Essas colunas nao podem ter `format` no column_config, que teria precedencia sobre o Styler.
+    """
+    tabela = df.copy()
+    for barra, origem in (barras or {}).items():
+        if origem in tabela.columns:
+            tabela[barra] = tabela[origem]
+    tabela = tabela[[c for c in colunas if c in tabela.columns]]
+    return tabela.style.format({c: (lambda v, k=k: numero(v, k)) for c, k in casas.items() if c in tabela.columns})
+
+
+def barra_nota(cor: str, **kwargs):
+    """Coluna so com a barra da nota de 0 a 100; o numero, com virgula, fica na coluna ao lado."""
+    return st.column_config.ProgressColumn(" ", min_value=0, max_value=100, format=" ", color=cor, **kwargs)
 
 
 def porcentagem(fracao, casas: int = 1, sinal: bool = False) -> str:

@@ -127,7 +127,7 @@ Endpoints, modelo de cada tabela, regras de transformação e os dois cenários 
 |---|---|---|---|
 | `gold.indicadores_municipio` | 1 linha por município | `populacao`, `crescimento_pop_aa`, `pib_mil_reais`, `pib_per_capita`, `renda_dom_per_capita`, `academias_por_10mil_hab`, `salario_medio`, `latitude`/`longitude`, `populacao_projetada`, `lacuna_academias` | P1, P3, P4, P9 |
 | `gold.ranking_expansao` | 1 linha por município com ≥ 50 mil hab. | `nota_<criterio>` (0–100), `nota_final`, `posicao_brasil`/`_regiao`/`_uf`, `recomendado_top5`, `ordem_recomendacao`, `dados_incompletos` | P2, P5, P8 |
-| `gold.ranking_criterio` | 1 linha por critério | `peso`, `sentido`, `fonte`, `versao_pesos` | P8 |
+| `gold.ranking_criterio` | 1 linha por critério | `peso`, `sentido`, `fonte`, `versao_pesos` (`prd-v0.4`: os pesos foram definidos na v0.4 do `prd.md` e mantidos sem alteração até a versão atual) | P8 |
 | `gold.parametro_ranking` | 1 linha por parâmetro | travas, limiares do semáforo e premissas do simulador (`valor`, `descricao`) | P7, P8, P9 |
 | `gold.contexto_macro` | 1 linha por mês | `selic_meta`, `dolar_medio`, `ipca_mensal`, `ipca_12m`, variações em 12 meses, `mes_parcial` | P6 |
 | `gold.momento_atual` | 1 linha (hoje) | `sinal_juros`/`_inflacao`/`_cambio`, `pontuacao`, `recomendacao`, `justificativa`, datas de referência | P7 |
