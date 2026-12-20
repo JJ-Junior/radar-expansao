@@ -111,15 +111,16 @@ Endpoints, modelo de cada tabela, regras de transformação e os dois cenários 
 
 ### 3.1 As três camadas, populadas
 
-| Camada | O que guarda | Tabelas (linhas na carga de 20/12/2026, 11:36) |
+| Camada | O que guarda | Tabelas (linhas na carga final de 20/12/2026, depois do diário automático das 13:38) |
 |---|---|---|
-| **bronze** — o cofre | a resposta da API **exatamente como veio** (`payload` jsonb + texto original), com fonte, endpoint, parâmetros, URL, lote, data/hora e hash. Só recebe `INSERT` | `api_resposta` (459), `execucao` (195), `trava_carga` (1) |
+| **bronze** — o cofre | a resposta da API **exatamente como veio** (`payload` jsonb + texto original), com fonte, endpoint, parâmetros, URL, lote, data/hora e hash. Só recebe `INSERT` | `api_resposta` (459), `execucao` (202), `trava_carga` (1) |
 | **silver** — o que o negócio entende | JSON "achatado" em localidade + período + valor, tipos convertidos, `"-"`/`"..."`/`"X"` → nulo **com flag do motivo**, sem duplicatas, códigos padronizados; **toda linha guarda o `bronze_id`** | `dim_regiao` (5), `dim_uf` (27), `dim_municipio` (5.571), `dim_calendario` (11.322), `dim_indicador` (19), `fato_indicador_municipal` (969.202), `fato_indicador_macro` (7.682) |
-| **gold** — pronta para consumo | uma tabela por pergunta do `prd.md`, recalculada inteira a cada carga, com testes de qualidade no banco | `indicadores_municipio` (5.571), `ranking_expansao` (687), `ranking_criterio` (7), `parametro_ranking` (10), `contexto_macro` (144), `momento_expansao` (70), `momento_atual` (1) |
+| **gold** — pronta para consumo | uma tabela por pergunta do `prd.md`, recalculada inteira a cada carga, com testes de qualidade no banco | `indicadores_municipio` (5.571), `ranking_expansao` (687), `ranking_criterio` (7), `parametro_ranking` (18), `contexto_macro` (144), `momento_expansao` (70), `momento_atual` (1) |
 
 ![Contagem de linhas das três camadas, na página "Como o ranking é calculado"](docs/img/dashboard-camadas-bronze-silver-gold.png)
 
-*O print é anterior à carga de 20/12; as contagens da tabela acima são as de depois da carga.*
+*Página "Como o ranking é calculado" com a contagem de linhas da exportação final (20/12/2026 13:48), igual à tabela acima.
+Como conferir no próprio banco: seção 5.4.*
 
 ### 3.2 Dicionário da gold (contrato de leitura)
 
@@ -232,9 +233,9 @@ duplica fatos quando as duas origens trazem o mesmo dado. Comparação completa 
 agenda dispara): gatilho → saúde do container → disparo (202) → consulta do job → resultado → resumo. As execuções
 **automáticas** estão na seção 5.3.*
 
-| Gatilho: segunda, quarta e sexta, 06:00 | `GET /saude`: container livre, commit `4849fdb` (main) |
+| Gatilho: segunda, quarta e sexta, 06:00 | `GET /saude` na execução **automática** do diário (20/12 13:38:32): container livre, no commit `d54bb38` da `main` |
 |---|---|
-| ![Gatilho do cenário A](docs/img/n8n/02-no-gatilho-seg-qua-sex-06h.jpg) | ![Saúde do container de ETL](docs/img/n8n/03-no-saude-radar-etl-livre.jpg) |
+| ![Gatilho do cenário A](docs/img/n8n/02-no-gatilho-seg-qua-sex-06h.jpg) | ![Saúde do container de ETL no commit da main](docs/img/n8n/16-saude-radar-etl-commit-d54bb38.jpg) |
 | **`POST /rodar/cenario-a` com a credencial *Header Auth* (só o nome aparece): job aceito com `job_id`** | **Resultado do job assíncrono: HTTP 200 e o resumo por recurso da bronze** |
 | ![Disparo do cenário A](docs/img/n8n/04-no-dispara-cenario-a-202-job-id.jpg) | ![Resultado do job](docs/img/n8n/05-no-resultado-do-job-200.jpg) |
 | **Resumo: `sucesso`, `com_novidade`, 14 recursos, 2 respostas novas; carga 3,9 s e silver + gold 20,2 s** | **Radar · Cenário A · diário às 11:35 (execução manual de demonstração), todos os nós em verde** |
@@ -275,18 +276,60 @@ Retrato do banco antes (11:15) e depois (11:36) das cargas de 20/12/2026. O IBGE
 
 Depois da carga: testes de qualidade **gold 31/31** e **silver 14/14** aprovados.
 
+Depois desse retrato, `bronze.execucao` chegou a **202** linhas: +4 alertas de falha gravados nos testes do Telegram
+(11:54 a 12:03, seção 5.1) e +3 recursos do diário automático das 13:38 (seção 5.3), sem resposta nova. As outras
+contagens não mudaram; a tabela da seção 3.1 mostra a carga final.
+
 ### 5.3 Prova de que roda sozinho
 
-O n8n guarda o histórico de execuções por 7 dias; as rodadas agendadas mais antigas estão em `bronze.execucao`, onde
-`disparado_por = 'agenda_n8n'` marca o que o n8n disparou.
+**Como se distingue uma execução automática:** ela começa no horário da agenda (06:00 no completo, 05:00 no diário) e,
+na lista de execuções do n8n, aparece **sem o ícone de teste** (as manuais, pelo botão *Execute workflow*, têm o ícone).
+O campo `disparado_por = 'agenda_n8n'` diz só que a rodada veio do n8n; quem a iniciou, a agenda ou um clique, se vê pelo
+horário. O n8n guarda o histórico por 7 dias; as rodadas mais antigas ficam em `bronze.execucao`.
 
-| Execução | Resultado |
+| Execução automática | Workflow | Resultado |
+|---|---|---|
+| segunda 30/11/2026 06:00 | Radar · Cenário A | sucesso: 14 recursos, 2 respostas novas do BCB, silver e gold recalculadas |
+| segunda 07/12/2026 06:00 | Radar · Cenário A | sucesso: 14 recursos, 2 respostas novas do BCB, silver e gold recalculadas |
+| segunda 14/12/2026 06:00 | Radar · Cenário A | **falha tratada**: o BCB respondeu HTTP 503 no dólar e no IPCA; a falha ficou registrada e a gold anterior foi mantida |
+| domingo 20/12/2026 13:38 | Radar · Cenário A · diário | sucesso (execução 402, 21,9 s): 3 séries do BCB sem publicação nova, silver, gold e semáforo recalculados, container no commit `d54bb38` |
+
+A de 20/12 é a versão da entrega rodando pela agenda: para registrar a prova no mesmo dia, o gatilho do diário foi movido
+para 13:38, publicado às 13:31 e devolvido a **todo dia 05:00** às 13:39. O Cenário A completo não foi alterado.
+
+| Lista de execuções do diário: 13:38:32 **automática** (sem ícone de teste) × 11:35:10 manual (com o ícone) | Resumo da execução automática: `sucesso`, carga 1,4 s e transformação 20,4 s, commit `d54bb38` |
 |---|---|
-| Cenário B, 1ª carga pelo n8n (27/11/2026) | sucesso: 14 recursos, 368 chamadas, 0 erro, transformação ok, trava solta (3 min 48 s); ranking e semáforo iguais aos do A |
-| Cenário A agendado, segunda 30/11/2026 06:00 | sucesso (2 respostas novas do BCB) |
-| Cenário A agendado, segunda 07/12/2026 06:00 | sucesso (2 respostas novas do BCB) |
-| Cenário A agendado, segunda 14/12/2026 06:00 | **erro registrado**: BCB com HTTP 503 no dólar e no IPCA; a gold anterior foi mantida |
-| Cenário A e diário com a versão da entrega, 20/12/2026 11:32 e 11:35 | sucesso (seção 5.1) |
+| ![Execução automática do diário](docs/img/n8n/17-diario-execucao-automatica-de-producao.jpg) | ![Resumo da execução automática](docs/img/n8n/18-diario-automatico-resumo-sucesso.jpg) |
+
+Consulta que lista as rodadas no banco, com o horário de início de cada uma:
+
+```sql
+SELECT to_char(min(iniciado_em) AT TIME ZONE 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI') AS inicio,
+       min(disparado_por)                                AS disparado_por,
+       count(*) FILTER (WHERE recurso <> 'rodada')       AS recursos,
+       string_agg(DISTINCT status, ', ')                 AS status,
+       sum(respostas_novas)                              AS respostas_novas
+FROM   bronze.execucao
+GROUP  BY rodada_id
+ORDER  BY min(iniciado_em);
+```
+
+### 5.4 Como o avaliador confere o banco
+
+O banco é um Supabase autohospedado, sem acesso público de escrita. Quem avalia confere por três caminhos:
+
+1. **Contagem das três camadas**, na página *Como o ranking é calculado* do dashboard (print da seção 3.1), com os mesmos
+   números da tabela da seção 3.1.
+2. **Prints do banco** (Supabase Studio), tirados na carga final:
+
+<!-- PRINTS_DO_BANCO: entram aqui os prints do Supabase Studio (docs/img/banco/):
+     1) uma linha de bronze.api_resposta com payload, fonte, endpoint, parametros e ingerido_em;
+     2) a consulta de rastreio de Recife (seção 3.3) com o resultado;
+     3) a contagem das tabelas das três camadas;
+     4) a consulta das rodadas automáticas (seção 5.3) com o resultado. -->
+
+3. **As consultas do README**, que qualquer pessoa com acesso de leitura roda no SQL Editor: rastreio da gold até a
+   bronze (seção 3.3) e rodadas da automação (seção 5.3).
 
 ## 6. Como rodar o projeto
 
