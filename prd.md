@@ -1,7 +1,6 @@
 # prd.md — Radar de Expansão · Rede de academias
 
-> ⚠️ **RASCUNHO**
-> Versão 0.8 (05/12/2026). Cliente confirmado pelo squad: rede de academias. Critérios e pesos ainda em revisão; qualquer mudança é registrada aqui antes de ir para o código.
+> **Versão da entrega (20/12/2026)** — conteúdo da v0.8. Cliente confirmado pelo squad: rede de academias. Qualquer mudança de critério ou peso é registrada aqui antes de ir para o código.
 > v0.8: job diário BCB detalhado (série mensal 433 junto; transformação completa silver → gold); lacuna de academias com densidade atual bruta, sem limites P5–P95 (§4.3); colunas informativas de persistência × transitoriedade por sinal macro (§5.2) — semáforo e pesos inalterados.
 > v0.7: job diário BCB (Selic/dólar) + semanal IBGE; atualização da janela de 30 dias sempre fresca.
 > v0.6: "fator quando" com janela móvel de 30 dias até o último fechamento (câmbio e juros) e alerta de alta de curto prazo no câmbio.
@@ -193,18 +192,18 @@ Fase 2 do projeto: início em 18/11/2026, **entrega em 20/12/2026**.
 | a partir de 06/12 | Automação no n8n em paralelo: agenda semanal + checagem de período novo |
 | 09–11/12 | Gold: indicadores por município, ranking de expansão, contexto macro e semáforo do momento |
 | 12–14/12 | Dashboard Streamlit publicado no Streamlit Cloud |
-| 15–17/12 | Site de apoio · README com prints · pasta `prompts/` revisada |
+| 15–17/12 | README com prints · pasta `prompts/` revisada · revisão final do repositório |
 | 18–19/12 | Apresentação (até 6 slides) + ensaio + folga para imprevistos |
 | **20/12** | **Entrega** |
 
 ## 9. Como saber que deu certo
 
-- [ ] O pipeline roda do início ao fim, com as duas APIs, sem intervenção manual.
-- [ ] O n8n atualiza os dados sozinho toda semana e registra cada execução.
-- [ ] Qualquer número da gold pode ser rastreado até a resposta original da API na bronze.
-- [ ] O dashboard publicado responde às perguntas P1 a P8.
-- [ ] Em 30 segundos, o diretor de expansão identifica as 5 cidades candidatas e o motivo de cada uma.
-- [ ] O semáforo mostra a recomendação do momento e explica o porquê.
-- [ ] Checagens automáticas: soma dos pesos = 100% (também depois da redistribuição em cada município), todos os municípios do universo com nota, nenhuma nota fora de 0–100, as 5 recomendadas em regiões imediatas diferentes e todas com nota de poder de compra ≥ 50.
-- [ ] Todos os 5.571 municípios com coordenada dentro do território brasileiro e, quando há dado, com lacuna estimada.
-- [ ] O simulador responde à P9 para qualquer cidade e raio escolhidos pelo diretor.
+- [x] O pipeline roda do início ao fim, com as duas APIs, sem intervenção manual.
+- [x] O n8n atualiza os dados sozinho toda semana e registra cada execução.
+- [x] Qualquer número da gold pode ser rastreado até a resposta original da API na bronze.
+- [x] O dashboard publicado responde às perguntas P1 a P8.
+- [x] Em 30 segundos, o diretor de expansão identifica as 5 cidades candidatas e o motivo de cada uma.
+- [x] O semáforo mostra a recomendação do momento e explica o porquê.
+- [x] Checagens automáticas: soma dos pesos = 100% (também depois da redistribuição em cada município), todos os municípios do universo com nota, nenhuma nota fora de 0–100, as 5 recomendadas em regiões imediatas diferentes e todas com nota de poder de compra ≥ 50.
+- [x] Todos os 5.571 municípios com coordenada dentro do território brasileiro e, quando há dado, com lacuna estimada.
+- [x] O simulador responde à P9 para qualquer cidade e raio escolhidos pelo diretor.
