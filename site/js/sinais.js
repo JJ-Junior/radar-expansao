@@ -23,6 +23,8 @@ export const favoraveis = (agora) =>
 const fmt = (v, min = 0, max = 2) =>
   new Intl.NumberFormat("pt-BR", { minimumFractionDigits: min, maximumFractionDigits: max }).format(v);
 const pct = (v, casas = 2) => `${fmt(v, casas, casas)}%`;
+/** "2026-12-18" -> "18/12" (dia/mês da referência da série); vazio se não houver data. */
+const diaMes = (iso) => (iso ? dataCurta(iso).slice(0, 5) : "");
 const comSinal = (v, casas = 1) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt(Math.abs(v), casas, casas)}%`;
 const reais = (v) => `R$ ${fmt(v, 2, 2)}`;
 
@@ -64,8 +66,11 @@ function montarSinais(agora, macro, parametro) {
     },
     {
       nome: "Dólar", serie: "dolar_medio", sinal: agora.sinal_cambio,
-      valor: agora.dolar_media_janela ?? ultimoValor(macro, "dolar_medio"), texto: reais, limite: reais, legenda: `Média de ${janela} dias`,
-      detalhe: [`Média de ${janela} dias`,
+      // o dólar nunca aparece solto: sempre "média de 30 dias até dd/mm" e "último fechamento R$ X em dd/mm"
+      valor: agora.dolar_media_janela ?? ultimoValor(macro, "dolar_medio"), texto: reais, limite: reais,
+      legenda: `Média de ${janela} dias`, sublegenda: diaMes(agora.ref_cambio) ? `até ${diaMes(agora.ref_cambio)}` : "",
+      detalhe: [`Média de ${janela} dias${diaMes(agora.ref_cambio) ? ` até ${diaMes(agora.ref_cambio)}` : ""}`,
+        agora.dolar_ultimo != null && `último fechamento ${reais(agora.dolar_ultimo)}${diaMes(agora.ref_cambio) ? ` em ${diaMes(agora.ref_cambio)}` : ""}`,
         agora.dolar_var_12m_pct != null && `${comSinal(agora.dolar_var_12m_pct)} em 12 meses`,
         agora.dolar_var_janela_pct != null && `${comSinal(agora.dolar_var_janela_pct)} no último mês`].filter(Boolean).join(" · "),
       frases: {
@@ -125,11 +130,11 @@ function mostradorSvg(s) {
 function mostradorHtml(s) {
   const e = estado(s.sinal);
   const faixa = `de ${s.texto(s.min)} a ${s.texto(s.max)} desde ${s.desde}`;
-  return `<article class="mostrador ${e.classe} surge" aria-label="${htmlSeguro(`${s.nome}: ${s.valor == null ? "sem dado" : s.texto(s.valor)}, ${e.texto}`)}">
+  return `<article class="mostrador ${e.classe} surge" aria-label="${htmlSeguro(`${s.nome}: ${s.valor == null ? "sem dado" : `${s.texto(s.valor)} (${[s.legenda, s.sublegenda].filter(Boolean).join(" ").toLowerCase()})`}, ${e.texto}`)}">
     <div class="mostrador__topo mono"><span>${s.nome}</span><span class="mostrador__faixa" title="Faixa do mostrador: ${htmlSeguro(faixa)}">desde ${htmlSeguro(s.desde ?? "")}</span></div>
     <div class="mostrador__disco">
       ${mostradorSvg(s)}
-      <p class="mostrador__valor"><span data-contar="${s.valor ?? ""}">${s.valor == null ? "—" : s.texto(s.valor)}</span><small class="mono">${s.legenda}</small></p>
+      <p class="mostrador__valor"><span data-contar="${s.valor ?? ""}">${s.valor == null ? "—" : s.texto(s.valor)}</span><small class="mono">${s.legenda}${s.sublegenda ? `<br>${htmlSeguro(s.sublegenda)}` : ""}</small></p>
     </div>
     <p class="mostrador__estado mono"><i class="estado ${e.classe}"></i> ${e.texto}</p>
     <p class="mostrador__detalhe mono">${htmlSeguro(s.detalhe)}</p>
