@@ -323,14 +323,44 @@ O banco é um Supabase autohospedado, sem acesso público de escrita. Quem avali
 
 1. **Contagem das três camadas**, na página *Como o ranking é calculado* do dashboard (print da seção 3.1), com os mesmos
    números da tabela da seção 3.1.
-2. **Prints do banco** (Supabase Studio), tirados na carga final:
+2. **Prints do banco**, tirados no SQL Editor do Supabase Studio, só com leitura, depois do diário automático de 20/12/2026:
 
-<!-- PRINTS_DO_BANCO: entram aqui, com legenda, os prints do SQL Editor do Supabase Studio:
-     19) tabelas das camadas bronze, silver e gold com a contagem de linhas (iguais às da seção 3.1);
-     20) rodadas automáticas do n8n em bronze.execucao (as quatro da tabela da seção 5.3). -->
+| Print 19: as 17 tabelas das camadas bronze, silver e gold com a contagem de linhas (iguais às da seção 3.1) | Print 20: as quatro rodadas **automáticas** do n8n registradas em `bronze.execucao` (as da tabela da seção 5.3) |
+|---|---|
+| ![Contagem de linhas das três camadas no Supabase Studio](docs/img/banco/19-studio-contagens-bronze-silver-gold.jpg) | ![Execuções automáticas do n8n no Supabase Studio](docs/img/banco/20-studio-execucoes-automaticas.jpg) |
 
-3. **As consultas do README**, que qualquer pessoa com acesso de leitura roda no SQL Editor: rastreio da gold até a
-   bronze (seção 3.3) e rodadas da automação (seção 5.3).
+3. **As consultas**, que qualquer pessoa com acesso de leitura roda no SQL Editor. Além do rastreio da gold até a bronze
+   (seção 3.3), estas duas geram os prints acima:
+
+```sql
+-- Print 19: tabelas das camadas bronze, silver e gold com a contagem de linhas
+-- (no print, o mesmo resultado aparece formatado em colunas, uma por camada)
+select table_schema as camada, table_name as tabela,
+       (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from %I.%I', table_schema, table_name),
+                                            false, true, '')))[1]::text::bigint as linhas
+from   information_schema.tables
+where  table_schema in ('bronze', 'silver', 'gold') and table_type = 'BASE TABLE'
+order  by 1, 2;
+
+-- Print 20: rodadas AUTOMÁTICAS do n8n, identificadas pelo horário da agenda
+-- (completo às 06:00 e o diário agendado de 20/12 às 13:38), em horário de Brasília
+select to_char(min(iniciado_em) at time zone 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI') as inicio_brasilia,
+       case when to_char(min(iniciado_em) at time zone 'America/Sao_Paulo', 'HH24:MI') = '06:00'
+            then 'Cenário A (agenda 06:00)' else 'Cenário A · diário (agenda)' end   as workflow_n8n,
+       count(*) filter (where recurso <> 'rodada')     as recursos,
+       count(*) filter (where status = 'sucesso')      as com_novidade,
+       count(*) filter (where status = 'sem_novidade') as sem_novidade,
+       count(*) filter (where status = 'erro')         as erros,
+       case when bool_or(status = 'erro')
+            then 'falha tratada: BCB fora do ar (503), registrada na bronze' else 'sucesso' end as resultado
+from   bronze.execucao
+where  disparado_por = 'agenda_n8n'
+  and (to_char(iniciado_em at time zone 'America/Sao_Paulo', 'DD/MM HH24:MI') in ('30/11 06:00', '07/12 06:00', '14/12 06:00')
+       or ((iniciado_em at time zone 'America/Sao_Paulo')::date = '2026-12-20'
+           and to_char(iniciado_em at time zone 'America/Sao_Paulo', 'HH24:MI') = '13:38'))
+group  by date_trunc('minute', iniciado_em)
+order  by min(iniciado_em);
+```
 
 ## 6. Como rodar o projeto
 
