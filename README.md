@@ -419,6 +419,32 @@ select ordem, campo, valor from (
 ) x order by ordem;
 ```
 
+### 5.5 Carga inicial completa num banco vazio
+
+Para provar que o projeto sobe do zero, a sequência da seção 6 rodou num **Postgres 17 vazio e descartável** (container
+Docker local, criado e removido no mesmo roteiro), chamando as APIs reais do IBGE e do BCB com o código da `main`, em
+20/12/2026. Log completo, com horário de cada etapa: [`docs/evidencias/carga-inicial-banco-vazio.log`](docs/evidencias/carga-inicial-banco-vazio.log).
+
+| Etapa | Comando | Resultado |
+|---|---|---|
+| Banco vazio | Postgres 17.12, 0 tabelas em bronze/silver/gold | ok |
+| Schemas, papéis e RLS | `00_schemas_roles.sql` (como administrador) | ok |
+| Estrutura das camadas | `python -m src.transformacao.criar_estrutura` | 13 arquivos SQL, 1 s |
+| Carga inicial da bronze | `python -m src.ingestao.carga_inicial` | 14 recursos, 76 chamadas, **0 erro**, 69 respostas gravadas, 21 min 39 s (3 tempos esgotados do IBGE resolvidos pela nova tentativa automática) |
+| Silver e gold | `python -m src.transformacao.executar` | testes **silver 14/14** e **gold 31/31** aprovados, 1 min 35 s |
+| **Total** | | **23 min 28 s** |
+
+| Camada | Linhas no banco novo |
+|---|---|
+| bronze | `api_resposta` 69 · `execucao` 14 · `trava_carga` 1 |
+| silver | `dim_regiao` 5 · `dim_uf` 27 · `dim_municipio` 5.571 · `dim_calendario` 11.322 · `dim_indicador` 19 · `fato_indicador_municipal` 969.202 · `fato_indicador_macro` 7.682 |
+| gold | `indicadores_municipio` 5.571 · `ranking_expansao` 687 · `ranking_criterio` 7 · `parametro_ranking` 18 · `contexto_macro` 144 · `momento_expansao` 70 · `momento_atual` 1 |
+
+A silver e a gold saíram **idênticas às do banco de produção** (seção 3.1), com o mesmo top 5 (Recife 80,97; Rio de Janeiro
+79,58; Cuiabá 76,84; Itajaí 76,49; Santana de Parnaíba 75,42) e o mesmo semáforo (*Esperar*). Só a bronze é menor: a de
+produção guarda também as respostas das cargas incrementais e da primeira carga pelo n8n (cenário B, 368 respostas em
+27/11/2026); como a bronze só recebe `INSERT`, esse histórico fica.
+
 ## 6. Como rodar o projeto
 
 **Pré-requisitos:** Python 3.12, Git e um Postgres do Supabase (gerenciado ou autohospedado). Para a automação, n8n.
