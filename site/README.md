@@ -118,7 +118,11 @@ vídeo do pitch e no *import map* de todos os módulos; os JSONs de `dados/` tam
 - **Desempenho:** nenhuma biblioteca de terceiros (≈ 85 KB de CSS + JS); o topo aparece sem esperar o arquivo grande de
   indicadores, que só alimenta as frases das cidades; o vídeo do pitch só carrega quando o modal abre.
 
-## Créditos das imagens
+## Créditos
+
+- Site (desenho e código da versão atual): **Rodrigo Vincensi**, do Squad DROP Database.
+
+### Imagens
 
 - `img/brasil-noite.jpg`: Brasil à noite, NASA Earth Observatory (Black Marble), domínio público, recortado na projeção do mapa.
 - `img/academia-vazia.webp` e `img/treino-limao.webp`: fotos ilustrativas de academia, sem marca nem academia real.
