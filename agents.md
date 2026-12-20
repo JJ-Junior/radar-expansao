@@ -9,7 +9,7 @@
 
 1. Ler **`prd.md`** (o que o cliente quer) e **`spec.md`** (como construímos). Se a tarefa contradiz um dos dois, parar e perguntar.
 2. Ler este arquivo inteiro.
-3. Conferir em que etapa o projeto está (seção "Pendências" do `spec.md`) e trabalhar só no escopo pedido.
+3. Conferir as decisões já fechadas (`spec.md`, seção 11) e trabalhar só no escopo pedido.
 
 ## 2. Estrutura de pastas
 
