@@ -241,6 +241,8 @@ duplica fatos quando as duas origens trazem o mesmo dado. Comparação completa 
 | ![Resumo do job diário](docs/img/n8n/08-cenario-a-diario-resumo-bcb-silver-gold.jpg) | ![Workflow de alerta de falha com o Telegram](docs/img/n8n/11-cenario-a-erro-com-telegram-teste-ok.jpg) |
 | **Nó do Telegram: a mensagem chegou ao grupo do squad (teste de 20/12 12:00); a API respondeu `ok: true` (identificadores tarjados)** | **Alerta de falha recebido no grupo do squad no Telegram (20/12 12:00; usuário do bot e link tarjados)** |
 | ![Nó que avisa no Telegram](docs/img/n8n/12-no-avisa-no-telegram-tarjado.jpg) | ![Alerta de falha recebido no grupo do squad no Telegram](docs/img/n8n/13-telegram-grupo-alerta-recebido.png) |
+| **Cadeia completa: um workflow de teste falha de verdade (execução 400, nó "Falha de teste") → o *error workflow* registra e avisa no grupo; a API do Telegram respondeu `ok: true` (identificadores tarjados)** | |
+| ![Cadeia de falha até a mensagem no grupo](docs/img/n8n/14-cadeia-de-falha-mensagem-no-grupo-tarjado.jpg) | |
 
 ![Lista de execuções do n8n](docs/img/n8n/10-lista-de-execucoes.jpg)
 
