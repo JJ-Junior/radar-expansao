@@ -32,13 +32,18 @@ export function surgir(raiz = document) {
   raiz.querySelectorAll(".surge:not([data-surge])").forEach((el) => { el.dataset.surge = ""; quandoVisivel(el); });
 }
 
-/** Conta de 0 (ou `de`) até `alvo` quando o elemento aparece, escrevendo com `formatar`. */
+/**
+ * Conta de 0 (ou `de`) até `alvo` quando o elemento aparece, escrevendo com `formatar`.
+ * Até lá o texto fica com o valor final (leitor de tela, busca e impressão leem o número certo);
+ * a contagem só volta ao início no instante em que a seção aparece.
+ */
 export function contar(el, alvo, formatar, { de = 0, duracao = 1300 } = {}) {
   if (!el || alvo == null || !Number.isFinite(+alvo)) return;
   const final = formatar(+alvo);
-  if (REDUZIR) { el.textContent = final; return; }
-  el.textContent = formatar(de);
+  el.textContent = final;
+  if (REDUZIR) return;
   quandoVisivel(el, () => {
+    el.textContent = formatar(de);
     const inicio = performance.now();
     const passo = (agora) => {
       const t = Math.min(1, (agora - inicio) / duracao);

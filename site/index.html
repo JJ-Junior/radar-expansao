@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Radar de Expansão · Onde e quando abrir as próximas academias</title>
   <meta name="description" content="Ranking de 687 cidades brasileiras com dados oficiais do IBGE e do Banco Central para escolher onde e quando uma rede de academias deve abrir as próximas 5 unidades.">
-  <!-- prévia ao compartilhar o link (imagem gerada por src/exportacao/gerar_previa.py com os dados reais) -->
+  <!-- prévia ao compartilhar o link (img/previa.jpg, gerada por src/exportacao/exportar_site.py com os dados reais) -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Radar de Expansão · Squad DROP Database">
   <meta property="og:locale" content="pt_BR">
@@ -28,7 +28,16 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self';">
   <link rel="icon" href="img/radar.svg" type="image/svg+xml">
-  <script>document.documentElement.classList.add("js");</script>
+  <script>
+    document.documentElement.classList.add("js");
+    // Endereços do site anterior: a ficha (?municipio=<código IBGE>) e o simulador (?centro=&raio=) agora estão no dashboard
+    (function () {
+      var p = new URLSearchParams(location.search), d = "https://radar-expansao.streamlit.app";
+      var m = p.get("municipio");
+      if (m && /^\d{7}$/.test(m)) location.replace(d + "/municipio?municipio=" + m);
+      else if (p.has("centro")) location.replace(d + "/simulador");
+    })();
+  </script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -202,7 +211,7 @@
       <div class="wrap">
         <p class="rotulo surge">Bastidores</p>
         <h2 id="feito-titulo" class="surge">Do dado público à decisão.</h2>
-        <p class="feito__intro surge">Os dados saem direto das APIs do IBGE e do Banco Central, passam por três camadas de tratamento num banco de dados e viram o ranking. Tudo se atualiza sozinho: o n8n roda a coleta toda semana, e os juros e o dólar todo dia.</p>
+        <p class="feito__intro surge">Os dados saem direto das APIs do IBGE e do Banco Central, passam por três camadas de tratamento num banco de dados e viram o ranking. A rotina é automática: toda segunda-feira o n8n dispara a coleta e a camada gold recalcula o ranking e o momento econômico.</p>
         <div class="fluxo surge">
           <svg class="batimento batimento--fluxo" viewBox="0 0 220 42" preserveAspectRatio="none" aria-hidden="true">
             <path class="batimento__base" d="M0 21H83l7-4 9 14 10-28 10 21 9-3h92"/>
@@ -235,6 +244,7 @@
         <div class="rodape__info">
           <p>Data Challenger 2 · Pós Tech em Engenharia de Dados &amp; IA · Squad DROP Database #21001</p>
           <p>Fontes: IBGE (Localidades, Agregados e Malhas) · Banco Central do Brasil (SGS)</p>
+          <p>Imagem do Brasil à noite: NASA Earth Observatory (Black Marble), domínio público</p>
         </div>
         <div class="rodape__links mono">
           <a href="https://radar-expansao.streamlit.app" target="_blank" rel="noopener">Dashboard ↗</a>
