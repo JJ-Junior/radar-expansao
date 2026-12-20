@@ -204,8 +204,17 @@ completa (lotes, erros, prós e contras) em [`spec.md`](spec.md#8-ingestão-e-au
 | Cenário B, 1ª carga pelo n8n (27/11/2026) | sucesso: 14 recursos, 368 chamadas, 0 erro, transformação ok, trava solta (3 min 48 s); ranking e semáforo iguais aos do A |
 | Cenário A agendado, segunda 30/11/2026 06:00 | rodou sozinho; gold recalculada às 06:00:41 |
 | Cenário A agendado, segunda 07/12/2026 06:00 | rodou sozinho; gold recalculada às 06:00 (data de cálculo mostrada no dashboard) |
+| Cenário A com a versão da entrega (commit `4849fdb`), 20/12/2026 11:32 | sucesso: 202 + `job_id`, resultado 200 pelo polling; 14 recursos, 2 respostas novas, carga 3,9 s + silver/gold 20,2 s |
 
-<!-- PRINTS-N8N: prints da execução de ponta a ponta (docs/img/n8n-*.png) entram aqui -->
+**Prints da execução de ponta a ponta (servidor do projeto, 20/12/2026):**
+
+![Workflow Radar · Cenário A executado de ponta a ponta, todos os nós em verde](docs/img/n8n-01-cenario-a-ponta-a-ponta.jpg)
+
+| Gatilho: segunda, quarta e sexta 06:00 | Disparo assíncrono: 202 + `job_id` |
+|---|---|
+| ![Gatilho do cenário A](docs/img/n8n-02-gatilho-seg-qua-sex-06h.jpg) | ![Nó que dispara o cenário A](docs/img/n8n-03-disparo-202-job-id.jpg) |
+| **Resultado do job pelo polling: 200** | **Resumo: carga + silver/gold com sucesso** |
+| ![Resultado do job](docs/img/n8n-04-resultado-do-job-200.jpg) | ![Resumo do sucesso](docs/img/n8n-05-resumo-do-sucesso.jpg) |
 
 ## 6. Como rodar o projeto
 
