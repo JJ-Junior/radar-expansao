@@ -329,7 +329,7 @@ O banco é um Supabase autohospedado, sem acesso público de escrita. Quem avali
 |---|---|
 | ![Contagem de linhas das três camadas no Supabase Studio](docs/img/banco/19-studio-contagens-bronze-silver-gold.jpg) | ![Execuções automáticas do n8n no Supabase Studio](docs/img/banco/20-studio-execucoes-automaticas.jpg) |
 
-| Print 21: rastreio de Recife, da nota de mercado na gold (98,83) até a chamada ao IBGE na bronze: população 1.588.983 (2026), fato da silver com `bronze_id` 250, endpoint, parâmetros, URL, data de ingestão e hash. Mesma consulta da seção 3.3, em formato vertical (uma linha por campo) | Print 22: a linha 250 de `bronze.api_resposta` com o payload aberto linha a linha (`jsonb_pretty`). A série vem filtrada só para Recife; o JSON original tem 25.208 bytes e os 185 municípios de Pernambuco |
+| Print 21: rastreio de Recife, da nota de mercado na gold (98,83) até a chamada ao IBGE na bronze: população 1.588.983 (2026), fato da silver com `bronze_id` 250, endpoint, parâmetros, URL, data de ingestão e hash. Mesma consulta da seção 3.3, em formato vertical (uma linha por campo) | Print 22: a linha 250 de `bronze.api_resposta` com o payload aberto linha a linha (`jsonb_pretty`). A série vem filtrada só para Recife; o JSON original tem 25.208 bytes (24.947 caracteres) e os 185 municípios de Pernambuco |
 |---|---|
 | ![Rastreio de Recife da gold até a bronze no Supabase Studio](docs/img/banco/21-studio-rastreio-recife-gold-silver-bronze.jpg) | ![Linha da bronze com o payload da API do IBGE no Supabase Studio](docs/img/banco/22-studio-bronze-linha-com-payload.jpg) |
 
@@ -413,7 +413,7 @@ select ordem, campo, valor from (
   select 1 ordem, 'resposta_id' campo, resposta_id::text valor from b
   union all select 2, 'fonte · endpoint', fonte || ' · ' || endpoint from b
   union all select 3, 'ingerido_em (Brasília)', to_char(ingerido_em at time zone 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI:SS') from b
-  union all select 4, 'payload (tamanho)', octet_length(payload::text) || ' bytes · ' || municipios_no_payload || ' municípios na série' from b
+  union all select 4, 'payload (tamanho)', octet_length(payload::text) || ' bytes · ' || length(payload::text) || ' caracteres · ' || municipios_no_payload || ' municípios na série' from b
   union all select 4 + n, 'payload', replace(linha, ' ', chr(160))
   from b, regexp_split_to_table(jsonb_pretty(jsonb_set(payload, '{0,resultados,0,series}', jsonb_build_array(serie_recife))), E'\n') with ordinality as t(linha, n)
 ) x order by ordem;
