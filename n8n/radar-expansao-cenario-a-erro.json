@@ -11,7 +11,7 @@
         -280
       ],
       "parameters": {
-        "content": "## Radar · Cenário A · erro\n*Error workflow* do **Radar · Cenário A** e do **Radar · Cenário A · diário**. Registra a falha em `bronze.execucao` (`recurso = 'alerta_falha'`) e **notifica** num webhook (Slack/Discord) configurado no nó *Monta o alerta* — troque o marcador `<URL_DO_WEBHOOK_DE_ALERTA>` dentro do n8n; sem canal, fica só o registro.\n\n**Não solta a trava:** ela pertence ao container (heartbeat); soltá-la aqui poderia liberar uma carga ainda viva. A trava expira sozinha se o heartbeat parar.",
+        "content": "## Radar · Cenário A · erro\n*Error workflow* do **Radar · Cenário A** e do **Radar · Cenário A · diário**. Registra a falha em `bronze.execucao` (`recurso = 'alerta_falha'`) e **notifica** num webhook (Slack/Discord) configurado no nó *Monta o alerta* — troque o marcador `<URL_DO_WEBHOOK_DE_ALERTA>` dentro do n8n; sem canal, fica só o registro.\n\n**Não solta a trava:** ela pertence ao container (heartbeat); soltá-la aqui poderia liberar uma carga ainda viva. A trava expira sozinha se o heartbeat parar.\n\n**Telegram:** o nó *Avisa no Telegram* (credencial do Telegram) manda a falha ao responsável, em português, com workflow, nó, erro, horário (America/Sao_Paulo) e link da execução. Se o envio falhar, o registro na bronze continua valendo.",
         "height": 260,
         "width": 560,
         "color": 7
@@ -133,6 +133,32 @@
         100
       ],
       "parameters": {}
+    },
+    {
+      "parameters": {
+        "chatId": "ID_DO_CHAT_TELEGRAM",
+        "text": "=⚠️ <b>Radar de Expansão — falha na carga</b>\n<b>Workflow:</b> {{ String($('Erro no cenário A').item.json.workflow?.name ?? '?').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}\n<b>Nó que falhou:</b> {{ String($('Erro no cenário A').item.json.execution?.lastNodeExecuted ?? '?').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}\n<b>Erro:</b> {{ String($('Erro no cenário A').item.json.execution?.error?.message ?? 'sem mensagem').slice(0, 500).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}\n<b>Horário:</b> {{ $now.setZone('America/Sao_Paulo').toFormat('dd/MM/yyyy HH:mm:ss') }} (America/Sao_Paulo)\n<b>Execução:</b> {{ String($('Erro no cenário A').item.json.execution?.url ?? 'sem link').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "490be86e-0626-4dc4-8790-7ef2e6093cb5",
+      "name": "Avisa no Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        500,
+        220
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "telegramApi": {
+          "id": "CREDENCIAL_TELEGRAM",
+          "name": "Telegram account"
+        }
+      }
     }
   ],
   "connections": {
@@ -163,6 +189,11 @@
         [
           {
             "node": "Canal configurado?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Avisa no Telegram",
             "type": "main",
             "index": 0
           }

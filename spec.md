@@ -730,8 +730,10 @@ como o completo.
 
 **Alerta ativo de falha (v0.15):** error workflow **Radar · Cenário A · erro** (`n8n/radar-expansao-cenario-a-erro.json`),
 configurado nos dois workflows do A (completo e diário). Registra a falha em `bronze.execucao` com `recurso = 'alerta_falha'`
-e **notifica** num webhook compatível com Slack/Discord, cuja URL o squad configura dentro do n8n (marcador
-`<URL_DO_WEBHOOK_DE_ALERTA>` no nó *Monta o alerta*; sem canal configurado, fica só o registro). Ele **não solta a trava**:
+e **avisa no Telegram do squad** (nó *Avisa no Telegram*: workflow, nó, erro, horário e link da execução; credencial e
+chat configurados só no n8n, marcador `ID_DO_CHAT_TELEGRAM`; testado em 20/12/2026 às 11:55). Opcionalmente, notifica também
+num webhook compatível com Slack/Discord (marcador `<URL_DO_WEBHOOK_DE_ALERTA>` no nó *Monta o alerta*). Se o envio
+falhar, o registro na bronze continua valendo. Ele **não solta a trava**:
 a trava é do container, renovada por heartbeat (seção 8.3); soltá-la aqui poderia liberar uma carga ainda viva.
 
 - `src/ingestao/` faz as chamadas com `requests` (timeout, 3 tentativas, validação de `content-type`) e grava na bronze.
