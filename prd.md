@@ -1,7 +1,7 @@
 # prd.md — Radar de Expansão · Rede de academias
 
 > **Versão da entrega (20/12/2026)** — conteúdo da v0.8. Cliente confirmado pelo squad: rede de academias. Qualquer mudança de critério ou peso é registrada aqui antes de ir para o código.
-> Agenda da entrega (20/12/2026): carga completa segunda, quarta e sexta às 06:00; job diário do BCB às 05:00; alerta de falha ativo (registro na bronze + aviso no Telegram do squad).
+> Agenda da entrega (20/12/2026): carga completa segunda, quarta e sexta às 06:00; job diário do BCB às 05:00; alerta de falha ativo (registro na bronze + aviso no grupo do squad no Telegram).
 > v0.8: job diário BCB detalhado (série mensal 433 junto; transformação completa silver → gold); lacuna de academias com densidade atual bruta, sem limites P5–P95 (§4.3); colunas informativas de persistência × transitoriedade por sinal macro (§5.2) — semáforo e pesos inalterados.
 > v0.7: job diário BCB (Selic/dólar) + semanal IBGE; atualização da janela de 30 dias sempre fresca.
 > v0.6: "fator quando" com janela móvel de 30 dias até o último fechamento (câmbio e juros) e alerta de alta de curto prazo no câmbio.
@@ -164,7 +164,7 @@ O squad usa estas perguntas para checar se o ranking faz sentido para **este** c
 **Dentro**
 - Todos os municípios do Brasil nas camadas bronze e silver; ranking para os municípios com 50 mil habitantes ou mais.
 - Indicadores do IBGE (população, Censo 2022, PIB, renda, academias por CNAE, salário médio, IPCA) e do BCB (Selic, dólar).
-- Atualização automática: carga completa (IBGE + BCB + silver + gold) segunda, quarta e sexta às 06:00 (Brasília); Selic e dólar todo dia, com recálculo da gold e do semáforo; alerta de falha ativo, com aviso no Telegram do squad.
+- Atualização automática: carga completa (IBGE + BCB + silver + gold) segunda, quarta e sexta às 06:00 (Brasília); Selic e dólar todo dia, com recálculo da gold e do semáforo; alerta de falha ativo, com aviso no grupo do squad no Telegram.
 - Dashboard com ranking filtrável por região e estado, ficha do município, momento económico e explicação do cálculo.
 - Simulador de região: cidades num raio escolhido, com nota e lacuna estimada de academias.
 

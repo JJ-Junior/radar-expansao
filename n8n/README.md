@@ -12,7 +12,7 @@ e sexta às 06:00 (IBGE + BCB + silver + gold); se algum falhar, o **Radar · Ce
 |---|---|---|
 | `radar-expansao-cenario-a.json` | **Radar · Cenário A** | Segunda, quarta e sexta às 06:00: `GET /saude` do container de ETL → `POST /rodar/cenario-a`, **assíncrono** (202 + `job_id`) → `GET /job/<id>` a cada 30 s, até ~60 min, buscando o resultado da carga incremental em Python + silver/gold. 200 = sucesso; 409 (trava ou container ocupado), erros e tempo esgotado ficam registrados em `bronze.execucao`, e só o erro marca a execução como falha |
 | `radar-expansao-cenario-a-diario.json` | **Radar · Cenário A · diário** | Todos os dias às 05:00: mesmo fluxo do completo, mas `POST /rodar/cenario-a-diario` (síncrono, ~1 min): só a fonte BCB (Selic/dólar diários + IPCA mensal) + transformação silver/gold, para a janela de 30 dias não congelar e a gold ficar sempre fresca (spec seção 7) |
-| `radar-expansao-cenario-a-erro.json` | **Radar · Cenário A · erro** | *Error workflow* dos dois workflows do A: registra a falha em `bronze.execucao` (`recurso = 'alerta_falha'`) e **avisa no Telegram do squad** (nó *Avisa no Telegram*: workflow, nó, erro, horário e link da execução; testado em 20/12/2026 às 11:55); também pode notificar num webhook Slack/Discord, se configurado. **Não solta a trava** — ela é do container, renovada por heartbeat |
+| `radar-expansao-cenario-a-erro.json` | **Radar · Cenário A · erro** | *Error workflow* dos dois workflows do A: registra a falha em `bronze.execucao` (`recurso = 'alerta_falha'`) e **avisa no grupo do squad no Telegram** (nó *Avisa no Telegram*: workflow, nó, erro, horário e link da execução; testado em 20/12/2026 às 12:00); também pode notificar num webhook Slack/Discord, se configurado. **Não solta a trava** — ela é do container, renovada por heartbeat |
 | `radar-expansao-cenario-b.json` | **Radar · Cenário B** | O próprio n8n chama o IBGE e o BCB: pega a trava (`em_uso_por = 'n8n'`), lê o último período salvo, monta as chamadas (ano × UF), grava cada JSON com `origem_carga = 'n8n'`, fecha `bronze.execucao`, chama `POST /rodar/transformar` se houve resposta nova e solta a trava. Agenda de segunda 07:00, **desligada** (workflow inativo) |
 | `radar-expansao-cenario-b-grava-resposta.json` | **Radar · Cenário B · grava resposta** | Sub-workflow: renova a trava (lease, `desde = now()`), um GET com 3 tentativas, validação do JSON e `INSERT` em `bronze.api_resposta` (`ON CONFLICT DO NOTHING`). Não salva as execuções bem-sucedidas, para não guardar os JSON |
 | `radar-expansao-cenario-b-erro.json` | **Radar · Cenário B · erro** | *Error workflow* do cenário B: se a execução agendada quebrar no meio, solta a trava, fecha as execuções abertas com `status = 'erro'` e notifica no mesmo webhook do cenário A, se configurado |
@@ -49,7 +49,7 @@ e sexta às 06:00 (IBGE + BCB + silver + gold); se algum falhar, o **Radar · Ce
 4. Nos dois workflows do A (**completo e diário**): **Settings → Error workflow** → **Radar · Cenário A · erro** (marcador
    `ID_DO_WORKFLOW_DE_ERRO_A` nos arquivos).
 5. **Telegram:** no nó *Avisa no Telegram* do **Radar · Cenário A · erro**, escolha a credencial `Telegram account` e troque
-   o marcador `ID_DO_CHAT_TELEGRAM` pelo chat que recebe os alertas (o ID não vai para o repositório).
+   o marcador `ID_DO_CHAT_TELEGRAM` pelo grupo do squad que recebe os alertas (o ID não vai para o repositório).
    **Webhook (opcional):** nos nós *Monta o alerta* dos dois workflows de erro, troque o marcador
    `<URL_DO_WEBHOOK_DE_ALERTA>` pela URL do webhook (Slack ou Discord) criada pelo squad **dentro do n8n** — a URL não vai
    para o repositório. Sem canal configurado, a falha fica só registrada em `bronze.execucao`.
@@ -65,7 +65,7 @@ e sexta às 06:00 (IBGE + BCB + silver + gold); se algum falhar, o **Radar · Ce
 |---|---|
 | Radar · Cenário A | **ativo** — carga completa segunda, quarta e sexta 06:00 (America/Sao_Paulo); versão assíncrona da entrega, executada de ponta a ponta em 20/12/2026 11:32 (prints no README, seção 5.1) |
 | Radar · Cenário A · diário | **ativo** — todos os dias 05:00: Selic e dólar + recálculo da gold e do semáforo; executado em 20/12/2026 11:35 |
-| Radar · Cenário A · erro | **ativo** — alerta de falha; *error workflow* do A completo e do diário: registra em `bronze.execucao` e avisa no Telegram do squad (testado em 20/12/2026 11:55) |
+| Radar · Cenário A · erro | **ativo** — alerta de falha; *error workflow* do A completo e do diário: registra em `bronze.execucao` e avisa no grupo do squad no Telegram (testado em 20/12/2026 12:00) |
 | Radar · Cenário B | **inativo** — demonstração e comparação, roda manual |
 | Radar · Cenário B · grava resposta | publicado (chamado só pelo cenário B); reimportar a versão com renovação de trava (v0.15) |
 | Radar · Cenário B · erro | publicado (*error workflow* do cenário B); reimportar a versão com notificação (v0.15) |

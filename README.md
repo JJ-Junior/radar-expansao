@@ -215,7 +215,7 @@ O n8n mantém o Radar atualizado sem ninguém mexer. Workflows exportados do ser
 |---|---|---|
 | **Radar · Cenário A · diário** | todo dia 05:00 | só o BCB (Selic, dólar e IPCA mensal) + silver + gold + semáforo (~25 s): o semáforo nunca fica mais de 1 dia atrasado |
 | **Radar · Cenário A** (carga completa) | segunda, quarta e sexta 06:00 | chama o container de ETL ([`n8n/disparador/`](n8n/disparador/)), que roda a carga incremental em Python do IBGE e do BCB (compara o último período salvo com o que a API tem e busca só o novo) e depois silver → gold com os testes; disparo assíncrono (202 + `job_id`, consulta a cada 30 s) |
-| **Radar · Cenário A · erro** (alerta de falha, ativo) | quando um dos dois falha | *error workflow*: registra a falha em `bronze.execucao` (`recurso = 'alerta_falha'`) **e avisa no Telegram do squad** (workflow, nó, erro, horário e link da execução); testado em 20/12/2026 às 11:55 |
+| **Radar · Cenário A · erro** (alerta de falha, ativo) | quando um dos dois falha | *error workflow*: registra a falha em `bronze.execucao` (`recurso = 'alerta_falha'`) **e avisa no grupo do squad no Telegram** (workflow, nó, erro, horário e link da execução); testado em 20/12/2026 às 12:00 |
 | **Radar · Cenário B** (demonstração) | manual | o próprio n8n chama IBGE e BCB nó a nó e grava na mesma bronze (`origem_carga = 'n8n'`), com a mesma trava e a mesma transformação |
 
 **Os jobs não se sobrepõem:** rodam em horários diferentes (o diário leva menos de 1 minuto) e usam a mesma trava de
@@ -239,7 +239,7 @@ duplica fatos quando as duas origens trazem o mesmo dado. Comparação completa 
 | ![Resumo do sucesso](docs/img/n8n/06-no-resumo-do-sucesso-silver-gold.jpg) | ![Execução do job diário](docs/img/n8n/07-cenario-a-diario-execucao-sucesso.jpg) |
 | **Resumo do diário: 3 séries do BCB `sem_novidade` (já atualizadas às 11:32), silver e gold recalculadas** | **Alerta de falha: registra em `bronze.execucao` e avisa no Telegram; teste controlado em 20/12 11:55, todos os nós em verde** |
 | ![Resumo do job diário](docs/img/n8n/08-cenario-a-diario-resumo-bcb-silver-gold.jpg) | ![Workflow de alerta de falha com o Telegram](docs/img/n8n/11-cenario-a-erro-com-telegram-teste-ok.jpg) |
-| **Nó do Telegram: mensagem com workflow, nó, erro, horário e link; a API respondeu `ok: true` (identificadores tarjados)** | |
+| **Nó do Telegram: a mensagem chegou ao grupo do squad (teste de 20/12 12:00); a API respondeu `ok: true` (identificadores tarjados)** | |
 | ![Nó que avisa no Telegram](docs/img/n8n/12-no-avisa-no-telegram-tarjado.jpg) | |
 
 ![Lista de execuções do n8n](docs/img/n8n/10-lista-de-execucoes.jpg)
