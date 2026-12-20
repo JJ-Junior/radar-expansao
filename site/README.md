@@ -50,7 +50,7 @@ site/
 │   ├── pitch.js        modal do pitch em vídeo
 │   └── formato.js      números e datas em pt-BR e escape de HTML
 ├── dados/              gerado por src/exportacao/ (ver dados/README.md); o dashboard usa a mesma pasta como contingência
-├── img/                ícone, prévia do link, pôster do pitch e fotos (créditos abaixo)
+├── img/                ícone, prévia do link, pôster do pitch e imagens de fundo (créditos abaixo)
 └── video/              pitch em vídeo legendado
 ```
 
@@ -125,5 +125,5 @@ vídeo do pitch e no *import map* de todos os módulos; os JSONs de `dados/` tam
 ### Imagens
 
 - `img/brasil-noite.jpg`: Brasil à noite, NASA Earth Observatory (Black Marble), domínio público, recortado na projeção do mapa.
-- `img/academia-vazia.webp` e `img/treino-limao.webp`: fotos ilustrativas de academia, sem marca nem academia real.
+- `img/academia-vazia.webp` e `img/treino-limao.webp`: imagens de academia geradas pelo squad com assistente de IA (não são de banco de imagens; sem marca, academia real nem pessoa identificável).
 - `img/previa.jpg` e `img/pitch-poster.jpg`: geradas pelo projeto a partir dos próprios dados e do vídeo do pitch.
