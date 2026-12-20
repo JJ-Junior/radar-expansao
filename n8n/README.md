@@ -54,9 +54,9 @@ mesma trava (`bronze.trava_carga`) e a mesma transformação (`src/transformacao
 
 | Workflow | Situação |
 |---|---|
-| Radar · Cenário A | **ativo** — rotina oficial, segunda 06:00 (America/Sao_Paulo); reimportar a versão assíncrona (v0.15) |
-| Radar · Cenário A · diário | **a importar/ativar** — novo na v0.15, todos os dias 05:00 |
-| Radar · Cenário A · erro | **a importar** — novo na v0.15; atribuir como error workflow do A semanal e diário |
+| Radar · Cenário A | **ativo** — rotina oficial, segunda, quarta e sexta 06:00 (America/Sao_Paulo); versão assíncrona da entrega, executada de ponta a ponta em 20/12/2026 (prints no README, seção 5) |
+| Radar · Cenário A · diário | **ativo** — todos os dias 05:00: Selic e dólar + recálculo da gold e do semáforo |
+| Radar · Cenário A · erro | **ativo** — alerta de falha; *error workflow* do A completo e do diário |
 | Radar · Cenário B | **inativo** — demonstração e comparação, roda manual |
 | Radar · Cenário B · grava resposta | publicado (chamado só pelo cenário B); reimportar a versão com renovação de trava (v0.15) |
 | Radar · Cenário B · erro | publicado (*error workflow* do cenário B); reimportar a versão com notificação (v0.15) |
