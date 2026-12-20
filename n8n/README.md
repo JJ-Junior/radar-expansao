@@ -14,7 +14,15 @@ mesma trava (`bronze.trava_carga`) e a mesma transformação (`src/transformacao
 
 ## Pré-requisitos
 
-- n8n autohospedado na rede Docker `radar`, a mesma do banco e do container de ETL ([`docs/instalacao.md`](../docs/instalacao.md), seções 3 e 4.1).
+- n8n autohospedado na rede Docker `radar`, a mesma do banco e do container de ETL: `docker network create radar`, depois
+  `docker compose up -d` nesta pasta (modelo [`compose.yml`](compose.yml) + `.env` criado do [`.env.example`](.env.example),
+  com versão fixa da imagem e a chave de cifra das credenciais).
+- **Container de ETL do cenário A** ([`disparador/`](disparador/)): imagem Python fixa com o disparador HTTP interno
+  ([`disparador.py`](disparador/disparador.py)) que roda só jobs fixos (carga incremental, job diário do BCB, transformação).
+  Numa pasta própria do servidor: copie `Dockerfile`, `requirements.txt`, `disparador.py` e `compose.yml`, crie o `.env` do
+  [`.env.example`](disparador/.env.example) (senha do `etl_radar` e `RADAR_ETL_TOKEN` gerado com `openssl rand -hex 32`),
+  clone o repositório em `repo/` e rode `docker compose build && docker compose up -d`. Ele não publica porta: só o n8n,
+  na mesma rede, chama `http://radar-etl:9000`.
 - Duas credenciais criadas no n8n **com estes nomes**:
 
 | Nome da credencial | Tipo | Campos |

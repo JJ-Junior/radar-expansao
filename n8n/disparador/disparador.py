@@ -9,7 +9,7 @@
 # +======================================================================================+
 #
 # =============================================================================
-# RADAR DE EXPANSAO - INFRA: DISPARADOR HTTP INTERNO DO CONTAINER radar-etl
+# RADAR DE EXPANSAO - ETAPA 6: DISPARADOR HTTP QUE O n8n CHAMA (radar-etl)
 # =============================================================================
 #
 # OBJETIVO: deixar o n8n disparar os scripts Python (cenario A) com um no
