@@ -42,6 +42,8 @@ logs/
 # --- Relatorios e artefatos de execucao ------------------------
 /output/
 *.log
+# evidencia versionada da carga inicial num banco vazio
+!docs/evidencias/*.log
 
 
 # --- n8n: exportações com credenciais nunca sobem --------------

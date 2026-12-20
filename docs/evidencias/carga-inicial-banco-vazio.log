@@ -1,0 +1,296 @@
+Radar de Expansao - carga inicial completa num banco VAZIO
+Inicio: 20/12/2026 14:37:37 (horario de Brasilia)
+Codigo: branch reforco-evidencias a partir da main (commit bdb4754; mesmo codigo de src/ da main)
+Banco: Postgres 17 descartavel em container Docker local, criado e removido por este roteiro
+Fontes: APIs publicas do IBGE (Localidades, Agregados v3, Malhas v4) e do Banco Central (SGS)
+
+=== [20/12/2026 14:37:37] 0. Banco vazio: Postgres 17 novo, sem nenhuma tabela ===
+PostgreSQL 17.12 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+tabelas em bronze/silver/gold antes da carga: 0
+papeis do Supabase criados vazios: anon, authenticated, authenticator
+
+=== [20/12/2026 14:37:46] 1. Schemas, papeis e RLS (src/transformacao/sql/00_schemas_roles.sql, como administrador) ===
+ok
+
+=== [20/12/2026 14:37:46] 2. Tabelas, views e funcoes das tres camadas (python -m src.transformacao.criar_estrutura) ===
+14:37:47 INFO    ok  src/transformacao/sql/bronze/01_execucao.sql
+14:37:47 INFO    ok  src/transformacao/sql/bronze/02_api_resposta.sql
+14:37:47 INFO    ok  src/transformacao/sql/bronze/03_trava_carga.sql
+14:37:47 INFO    ok  src/transformacao/sql/bronze/04_vw_ultimo_periodo.sql
+14:37:47 INFO    ok  src/transformacao/sql/silver/01_dimensoes.sql
+14:37:47 INFO    ok  src/transformacao/sql/silver/02_fatos.sql
+14:37:47 INFO    ok  src/transformacao/sql/silver/03_funcoes_apoio.sql
+14:37:47 INFO    ok  src/transformacao/sql/silver/04_atualizar_silver.sql
+14:37:47 INFO    ok  src/transformacao/sql/silver/05_testes_qualidade.sql
+14:37:47 INFO    ok  src/transformacao/sql/gold/01_tabelas.sql
+14:37:47 INFO    ok  src/transformacao/sql/gold/02_atualizar_gold.sql
+14:37:47 INFO    ok  src/transformacao/sql/gold/03_testes_qualidade.sql
+14:37:47 INFO    ok  src/transformacao/sql/gold/04_permissoes.sql
+codigo de saida: 0 em 1 s
+
+=== [20/12/2026 14:37:48] 3. Carga inicial da bronze, todo o historico do IBGE e do BCB (python -m src.ingestao.carga_inicial) ===
+14:37:48 INFO    Rodada a0930508-3ff0-468d-9214-a6f96617803d (inicial) iniciada
+14:37:48 INFO    [ibge_regioes] inicio (inicial)
+14:37:48 INFO    [ibge_regioes] sucesso | 1 chamadas ok | 1 novas | 0.5 s
+14:37:48 INFO    [ibge_estados] inicio (inicial)
+14:37:48 INFO    [ibge_estados] sucesso | 1 chamadas ok | 1 novas | 0.0 s
+14:37:48 INFO    [ibge_municipios] inicio (inicial)
+14:37:49 INFO    [ibge_municipios] sucesso | 1 chamadas ok | 1 novas | 0.7 s
+14:37:49 INFO    [ibge_malha_municipios] inicio (inicial)
+14:37:49 INFO    [ibge_malha_municipios] sucesso | 1 chamadas ok | 1 novas | 0.3 s
+14:37:49 INFO    [ibge_agregado_6579] inicio (inicial)
+14:37:56 INFO      [ibge_agregado_6579] lote 2001: gravado
+14:38:04 INFO      [ibge_agregado_6579] lote 2002: gravado
+14:38:12 INFO      [ibge_agregado_6579] lote 2003: gravado
+14:38:19 INFO      [ibge_agregado_6579] lote 2004: gravado
+14:38:26 INFO      [ibge_agregado_6579] lote 2005: gravado
+14:38:34 INFO      [ibge_agregado_6579] lote 2006: gravado
+14:38:42 INFO      [ibge_agregado_6579] lote 2008: gravado
+14:38:50 INFO      [ibge_agregado_6579] lote 2009: gravado
+14:38:56 INFO      [ibge_agregado_6579] lote 2011: gravado
+14:39:05 INFO      [ibge_agregado_6579] lote 2012: gravado
+14:39:12 INFO      [ibge_agregado_6579] lote 2013: gravado
+14:39:18 INFO      [ibge_agregado_6579] lote 2014: gravado
+14:39:27 INFO      [ibge_agregado_6579] lote 2015: gravado
+14:39:35 INFO      [ibge_agregado_6579] lote 2016: gravado
+14:39:44 INFO      [ibge_agregado_6579] lote 2017: gravado
+14:39:51 INFO      [ibge_agregado_6579] lote 2018: gravado
+14:39:51 INFO      [ibge_agregado_6579] lote 2019: gravado
+14:40:00 INFO      [ibge_agregado_6579] lote 2020: gravado
+14:40:08 INFO      [ibge_agregado_6579] lote 2021: gravado
+14:40:08 INFO      [ibge_agregado_6579] lote 2024: gravado
+14:40:08 INFO      [ibge_agregado_6579] lote 2025: gravado
+14:40:09 INFO      [ibge_agregado_6579] lote 2026: gravado
+14:40:09 INFO    [ibge_agregado_6579] sucesso | 23 chamadas ok | 22 novas | 139.2 s
+14:40:09 INFO    [ibge_agregado_4714] inicio (inicial)
+14:40:16 INFO      [ibge_agregado_4714] lote 2022: gravado
+14:40:16 INFO    [ibge_agregado_4714] sucesso | 2 chamadas ok | 1 novas | 7.6 s
+14:40:16 INFO    [ibge_agregado_10295] inicio (inicial)
+14:40:24 INFO      [ibge_agregado_10295] lote 2022: gravado
+14:40:24 INFO    [ibge_agregado_10295] sucesso | 2 chamadas ok | 1 novas | 7.5 s
+14:40:24 INFO    [ibge_agregado_5938] inicio (inicial)
+14:41:11 INFO      [ibge_agregado_5938] lote 2002: gravado
+14:41:57 INFO      [ibge_agregado_5938] lote 2003: gravado
+14:42:42 INFO      [ibge_agregado_5938] lote 2004: gravado
+14:43:25 INFO      [ibge_agregado_5938] lote 2005: gravado
+14:44:15 INFO      [ibge_agregado_5938] lote 2006: gravado
+14:45:05 INFO      [ibge_agregado_5938] lote 2007: gravado
+14:46:00 INFO      [ibge_agregado_5938] lote 2008: gravado
+14:46:48 INFO      [ibge_agregado_5938] lote 2009: gravado
+14:47:35 INFO      [ibge_agregado_5938] lote 2010: gravado
+14:48:33 INFO      [ibge_agregado_5938] lote 2011: gravado
+14:49:26 INFO      [ibge_agregado_5938] lote 2012: gravado
+14:50:19 INFO      [ibge_agregado_5938] lote 2013: gravado
+14:51:19 WARNING   tentativa 1/3 falhou (HTTPSConnectionPool(host='servicodados.ibge.gov.br', port=443): Read timed out. (read timeout=60)); nova tentativa em 2.0 s
+14:51:23 INFO      [ibge_agregado_5938] lote 2014: gravado
+14:52:16 INFO      [ibge_agregado_5938] lote 2015: gravado
+14:53:10 INFO      [ibge_agregado_5938] lote 2016: gravado
+14:54:06 INFO      [ibge_agregado_5938] lote 2017: gravado
+14:55:06 WARNING   tentativa 1/3 falhou (HTTPSConnectionPool(host='servicodados.ibge.gov.br', port=443): Read timed out. (read timeout=60)); nova tentativa em 2.0 s
+14:55:12 INFO      [ibge_agregado_5938] lote 2018: gravado
+14:56:12 WARNING   tentativa 1/3 falhou (HTTPSConnectionPool(host='servicodados.ibge.gov.br', port=443): Read timed out. (read timeout=60)); nova tentativa em 2.0 s
+14:56:16 INFO      [ibge_agregado_5938] lote 2019: gravado
+14:57:09 INFO      [ibge_agregado_5938] lote 2020: gravado
+14:58:06 INFO      [ibge_agregado_5938] lote 2021: gravado
+14:58:13 INFO      [ibge_agregado_5938] lote 2022: gravado
+14:58:20 INFO      [ibge_agregado_5938] lote 2023: gravado
+14:58:20 INFO    [ibge_agregado_5938] sucesso | 23 chamadas ok | 22 novas | 1076.4 s
+14:58:20 INFO    [ibge_agregado_7060] inicio (inicial)
+14:58:20 INFO      [ibge_agregado_7060] lote 2020: gravado
+14:58:21 INFO      [ibge_agregado_7060] lote 2021: gravado
+14:58:21 INFO      [ibge_agregado_7060] lote 2022: gravado
+14:58:21 INFO      [ibge_agregado_7060] lote 2023: gravado
+14:58:21 INFO      [ibge_agregado_7060] lote 2024: gravado
+14:58:21 INFO      [ibge_agregado_7060] lote 2025: gravado
+14:58:22 INFO      [ibge_agregado_7060] lote 2026: gravado
+14:58:22 INFO    [ibge_agregado_7060] sucesso | 8 chamadas ok | 7 novas | 2.3 s
+14:58:22 INFO    [ibge_agregado_9509] inicio (inicial)
+14:58:31 INFO      [ibge_agregado_9509] lote 2022: gravado
+14:58:40 INFO      [ibge_agregado_9509] lote 2023: gravado
+14:58:48 INFO      [ibge_agregado_9509] lote 2024: gravado
+14:58:48 INFO    [ibge_agregado_9509] sucesso | 4 chamadas ok | 3 novas | 26.1 s
+14:58:48 INFO    [ibge_agregado_9418] inicio (inicial)
+14:58:59 INFO      [ibge_agregado_9418] lote 2022: gravado
+14:59:10 INFO      [ibge_agregado_9418] lote 2023: gravado
+14:59:22 INFO      [ibge_agregado_9418] lote 2024: gravado
+14:59:22 INFO    [ibge_agregado_9418] sucesso | 4 chamadas ok | 3 novas | 33.2 s
+14:59:22 INFO    [bcb_sgs_432] inicio (inicial)
+14:59:22 INFO      [bcb_sgs_432] 2015-01-01_2024-12-31: 3653 registros, gravado
+14:59:22 INFO      [bcb_sgs_432] 2025-01-01_2026-12-20: 719 registros, gravado
+14:59:22 INFO    [bcb_sgs_432] sucesso | 2 chamadas ok | 2 novas | 0.7 s
+14:59:22 INFO    [bcb_sgs_10813] inicio (inicial)
+14:59:26 INFO      [bcb_sgs_10813] 2015-01-01_2024-12-31: 2508 registros, gravado
+14:59:26 INFO      [bcb_sgs_10813] 2025-01-01_2026-12-20: 493 registros, gravado
+14:59:26 INFO    [bcb_sgs_10813] sucesso | 2 chamadas ok | 2 novas | 3.8 s
+14:59:26 INFO    [bcb_sgs_433] inicio (inicial)
+14:59:27 INFO      [bcb_sgs_433] 2015-01-01_2024-12-31: 120 registros, gravado
+14:59:27 INFO      [bcb_sgs_433] 2025-01-01_2026-12-20: 23 registros, gravado
+14:59:27 INFO    [bcb_sgs_433] sucesso | 2 chamadas ok | 2 novas | 0.5 s
+
+recurso                  status        chamadas  erros   novas      seg
+ibge_regioes             sucesso              1      0       1      0.5
+ibge_estados             sucesso              1      0       1        0
+ibge_municipios          sucesso              1      0       1      0.6
+ibge_malha_municipios    sucesso              1      0       1      0.3
+ibge_agregado_6579       sucesso             23      0      22    139.2
+ibge_agregado_4714       sucesso              2      0       1      7.6
+ibge_agregado_10295      sucesso              2      0       1      7.5
+ibge_agregado_5938       sucesso             23      0      22   1076.4
+ibge_agregado_7060       sucesso              8      0       7      2.3
+ibge_agregado_9509       sucesso              4      0       3     26.1
+ibge_agregado_9418       sucesso              4      0       3     33.2
+bcb_sgs_432              sucesso              2      0       2      0.7
+bcb_sgs_10813            sucesso              2      0       2      3.8
+bcb_sgs_433              sucesso              2      0       2      0.5
+codigo de saida: 0 em 1299 s
+
+=== [20/12/2026 14:59:27] 4. Bronze -> silver -> gold com os testes de qualidade (python -m src.transformacao.executar) ===
+
+tabela                              linhas gravadas
+silver.dim_regiao                                 5
+silver.dim_uf                                    27
+silver.dim_municipio                           5571
+silver.dim_municipio (coordenadas)             5571
+silver.fato_indicador_municipal              969202
+silver.fato_indicador_macro                    7682
+15:00:55 INFO    silver atualizada em 88.0 s
+
+Testes da silver
+ # teste                                                           esperado    obtido  resultado
+ 1 regioes na dim_regiao                                                  5         5  ok
+ 2 UFs na dim_uf                                                         27        27  ok
+ 3 municipios na dim_municipio                                         5571      5571  ok
+ 4 municipios sem regiao imediata                                         0         0  ok
+ 5 municipios da bronze sem par na dim_municipio                          0         0  ok
+ 6 indicadores municipais sem nenhuma linha                               0         0  ok
+ 7 indicadores macro sem nenhuma linha                                    0         0  ok
+ 8 valores com formato invalido (flag invalido)                           0         0  ok
+ 9 valor nulo com flag ok ou valor preenchido com flag de simbolo         0         0  ok
+10 linhas da silver sem resposta de origem na bronze                      0         0  ok
+11 datas futuras nos fatos macro                                          0         0  ok
+12 meses IPCA IBGE x BCB fora da tolerancia (0,05 p.p.)                   0         0  ok
+13 municipios sem coordenada (centroide)                                  0         0  ok
+14 coordenadas fora do retangulo do Brasil                                0         0  ok
+
+tabela                              linhas gravadas
+gold.indicadores_municipio                     5571
+gold.ranking_expansao                           687
+gold.contexto_macro                             144
+gold.momento_atual                                1
+gold.momento_expansao                            70
+15:01:02 INFO    gold atualizada em 3.9 s
+
+Testes da gold
+ # teste                                                           esperado    obtido  resultado
+ 1 soma dos pesos dos criterios                                       1.000     1.000  ok
+ 2 municipios do universo (>= 50 mil hab.) no ranking                   687       687  ok
+ 3 municipios do ranking sem nota final                                   0         0  ok
+ 4 notas fora do intervalo 0-100                                          0         0  ok
+ 5 peso considerado fora de (0, 1]                                        0         0  ok
+ 6 dados incompletos coerentes com o peso considerado                     0         0  ok
+ 7 posicoes no Brasil unicas e sem buraco                               687       687  ok
+ 8 unidades recomendadas (top 5)                                          5         5  ok
+ 9 regioes imediatas diferentes entre as recomendadas                     5         5  ok
+10 cidades sem academia marcadas para verificar concorrencia              2         2  ok
+11 contexto macro ate o ultimo mes com dado na silver               2026-12   2026-12  ok
+12 semaforo historico ate o mes do ultimo fechamento do dolar       2026-12   2026-12  ok
+13 rastreio gold -> silver -> bronze (academias do 1o colocado)      iguais    iguais  ok
+14 recomendadas abaixo da trava de renda (nota de poder de compra)         0         0  ok
+15 municipios da gold com coordenada                                   5571      5571  ok
+16 coordenadas fora do retangulo do Brasil                                0         0  ok
+17 faixas de renda com densidade de referencia                            5         5  ok
+18 municipios com populacao, renda e academias sem lacuna estimada         0         0  ok
+19 municipios do ranking com coordenada                                 687       687  ok
+20 momento atual com exatamente uma linha                                 1         1  ok
+21 referencia do cambio = ultimo fechamento do dolar na silver    2026-12-18 2026-12-18  ok
+22 referencia dos juros = ultima meta da Selic na silver          2026-12-20 2026-12-20  ok
+23 referencia da inflacao = ultimo IPCA publicado                 2026-11-01 2026-11-01  ok
+24 cambio verde com alta de curto prazo acima do limiar                   0         0  ok
+25 meses parciais no historico fora do mes corrente                       0         0  ok
+26 lacuna coerente com a densidade bruta (sem P5-P95)                     0         0  ok
+27 escore de persistencia 0-100; nulo so em dados_insuficientes           0         0  ok
+28 classificacao de persistencia dentro do dominio                        0         0  ok
+29 direcoes coerentes com a classificacao de persistencia                 0         0  ok
+30 cobertura 0-100; abaixo do minimo => dados_insuficientes               0         0  ok
+31 momento atual sem sinal dados_insuficientes                            0         0  ok
+
+5 unidades recomendadas (uma por regiao imediata)
+  1. Recife/PE - nota 80.97 (posicao 1; regiao imediata Recife)
+  2. Rio de Janeiro/RJ - nota 79.58 (posicao 2; regiao imediata Rio de Janeiro)
+  3. Cuiabá/MT - nota 76.84 (posicao 3; regiao imediata Cuiabá)
+  4. Itajaí/SC - nota 76.49 (posicao 4; regiao imediata Itajaí)
+  5. Santana de Parnaíba/SP - nota 75.42 (posicao 7; regiao imediata São Paulo)
+
+Top 10 do ranking
+   1. Recife/PE - 80.97
+   2. Rio de Janeiro/RJ - 79.58
+   3. Cuiabá/MT - 76.84
+   4. Itajaí/SC - 76.49
+   5. Manaus/AM - 76.27
+   6. Porto Velho/RO - 75.89
+   7. Santana de Parnaíba/SP - 75.42
+   8. Sinop/MT - 75.32
+   9. Osasco/SP - 75.11
+  10. Joinville/SC - 74.49
+
+Momento atual (ultimo fechamento 18/12/2026): Esperar
+  Juros: meta da Selic de 13,75% a.a. em 20/12/2026, queda de 1,25 p.p. em 12 meses (verde). Inflação: IPCA de 4,82% em 12 meses até 11/2026, acima do teto de 4,5% e sem desacelerar (vermelho). Câmbio: dólar médio de R$ 5,72 nos 30 dias até 18/12/2026 (último fechamento R$ 5,68), alta de 6,2% em 12 meses e alta de 5,2% sobre os 30 dias anteriores — alerta de alta de curto prazo (vermelho).
+codigo de saida: 0 em 95 s
+
+=== [20/12/2026 15:01:02] 5. RLS nas tabelas novas da gold (00_schemas_roles.sql de novo, como manda o README) ===
+NOTICE:  schema "bronze" already exists, skipping
+NOTICE:  schema "silver" already exists, skipping
+NOTICE:  schema "gold" already exists, skipping
+NOTICE:  role "authenticator" has already been granted membership in role "web_leitor" by role "postgres"
+ok
+
+=== [20/12/2026 15:01:03] 6. Contagens finais por camada ===
+ camada |          tabela          | linhas 
+--------+--------------------------+--------
+ bronze | api_resposta             |     69
+ bronze | execucao                 |     14
+ bronze | trava_carga              |      1
+ gold   | contexto_macro           |    144
+ gold   | indicadores_municipio    |   5571
+ gold   | momento_atual            |      1
+ gold   | momento_expansao         |     70
+ gold   | parametro_ranking        |     18
+ gold   | ranking_criterio         |      7
+ gold   | ranking_expansao         |    687
+ silver | dim_calendario           |  11322
+ silver | dim_indicador            |     19
+ silver | dim_municipio            |   5571
+ silver | dim_regiao               |      5
+ silver | dim_uf                   |     27
+ silver | fato_indicador_macro     |   7682
+ silver | fato_indicador_municipal | 969202
+(17 rows)
+
+
+=== [20/12/2026 15:01:03] 7. Rodadas registradas em bronze.execucao ===
+  modo   | disparado_por | status  | recursos | chamadas_ok | chamadas_erro | respostas_novas 
+---------+---------------+---------+----------+-------------+---------------+-----------------
+ inicial | manual        | sucesso |       14 |          76 |             0 |              69
+(1 row)
+
+
+=== [20/12/2026 15:01:04] 8. Resultado: top 5 recomendado e semaforo ===
+ ordem |   municipio_nome    | uf_sigla | nota_final 
+-------+---------------------+----------+------------
+     1 | Recife              | PE       |      80.97
+     2 | Rio de Janeiro      | RJ       |      79.58
+     3 | Cuiabá              | MT       |      76.84
+     4 | Itajaí              | SC       |      76.49
+     5 | Santana de Parnaíba | SP       |      75.42
+(5 rows)
+
+ recomendacao | pontuacao | ref_juros  | ref_cambio | ref_inflacao 
+--------------+-----------+------------+------------+--------------
+ Esperar      |        -1 | 2026-12-20 | 2026-12-18 | 2026-11-01
+(1 row)
+
+
+=== [20/12/2026 15:01:05] 9. Banco descartavel removido ===
+container removido
+
+Fim: 20/12/2026 15:01:05. Tempo total: 23 min 28 s
