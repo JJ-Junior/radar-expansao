@@ -105,8 +105,12 @@ function mostradorSvg(s) {
     const a = angulo(s, s.marca.valor);
     const [m1x, m1y] = ponto(123, a), [m2x, m2y] = ponto(133, a), [tx, ty] = ponto(140, a);
     const ancora = a < -25 ? "end" : a > 25 ? "start" : "middle";
+    // nas laterais o rótulo vai em duas linhas ("teto" / "4,5%"), para não sair do cartão no celular
+    const [l1, ...resto] = s.marca.texto.split(" ");
+    const rotulo = ancora === "middle" || !resto.length ? s.marca.texto
+      : `<tspan x="${tx}" dy="-0.6em">${l1}</tspan><tspan x="${tx}" dy="1.2em">${resto.join(" ")}</tspan>`;
     marca = `<line class="mostrador__marca" x1="${m1x}" y1="${m1y}" x2="${m2x}" y2="${m2y}"/>
-      <text class="mostrador__marca-txt" x="${tx}" y="${ty}" text-anchor="${ancora}" dominant-baseline="middle">${s.marca.texto}</text>`;
+      <text class="mostrador__marca-txt" x="${tx}" y="${ty}" text-anchor="${ancora}" dominant-baseline="middle">${rotulo}</text>`;
   }
   return `<svg class="mostrador__arco" viewBox="-30 -24 320 284" aria-hidden="true">
     <g class="mostrador__base">${base}</g>
