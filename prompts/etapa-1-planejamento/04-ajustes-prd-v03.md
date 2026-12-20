@@ -1,7 +1,7 @@
 # Etapa 1 · Ajustes nas regras do ranking (prd v0.3)
 
 - **Data:** 26/11/2026
-- **Responsável:** _(a preencher)_
+- **Responsável:** José Martins
 - **Arquivos afetados:** `prd.md` (seções 3, 4, 6 e 9), `spec.md` (seções 3.3, 5.2 e 5.3)
 
 ## Objetivo

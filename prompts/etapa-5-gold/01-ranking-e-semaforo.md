@@ -1,7 +1,7 @@
 # Etapa 5 · Camada gold: ranking, recomendação das 5 unidades e semáforo
 
 - **Data:** 26/11/2026
-- **Responsável:** _(a preencher)_
+- **Responsável:** José Martins
 - **Arquivos afetados:** `sql/gold/`, `src/transformacao/executar.py`, `spec.md` (seções 3.3 e 5), `README.md`
 
 ## Objetivo

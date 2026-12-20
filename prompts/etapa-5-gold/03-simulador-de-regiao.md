@@ -1,7 +1,7 @@
 # Etapa 5 · Coordenadas e estimativas para o simulador de região (P9)
 
 - **Data:** 26/11/2026
-- **Responsável:** _(a preencher)_
+- **Responsável:** José Martins
 - **Arquivos afetados:** `src/ingestao/ibge_localidades.py`, `sql/silver/`, `sql/gold/`, `prd.md` (v0.5), `spec.md` (v0.11), `README.md`
 
 ## Objetivo

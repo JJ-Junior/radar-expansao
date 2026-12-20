@@ -1,6 +1,6 @@
 # agents.md — Regras da casa para o assistente de IA
 
-> **RASCUNHO v0.1 (26/11/2026).** Este arquivo é o manual do assistente de IA que trabalha neste repositório.
+> **v1.0 (20/12/2026, versão da entrega).** Este arquivo é o manual do assistente de IA que trabalha neste repositório.
 > Vale para qualquer tarefa: código, SQL, documentação, workflow do n8n ou dashboard.
 
 ---
@@ -9,7 +9,7 @@
 
 1. Ler **`prd.md`** (o que o cliente quer) e **`spec.md`** (como construímos). Se a tarefa contradiz um dos dois, parar e perguntar.
 2. Ler este arquivo inteiro.
-3. Conferir em que etapa o projeto está (seção "Pendências" do `spec.md`) e trabalhar só no escopo pedido.
+3. Conferir as decisões já fechadas (`spec.md`, seção 11) e trabalhar só no escopo pedido.
 
 ## 2. Estrutura de pastas
 
@@ -17,16 +17,20 @@
 |---|---|---|
 | `prd.md`, `spec.md`, `agents.md` | Planejamento: negócio, técnica, regras | — |
 | `prompts/` | Registro dos principais prompts por etapa (modelo em `prompts/README.md`) | Conversas inteiras copiadas, dados pessoais |
-| `sql/bronze/`, `sql/silver/`, `sql/gold/` | DDL e transformações SQL de cada camada, numeradas na ordem de execução (`01_...sql`) | Dados, senhas |
 | `src/ingestao/` | Chamadas às APIs do IBGE e do BCB → bronze | Transformação de dado |
-| `src/transformacao/` | Execução das regras bronze → silver → gold | Chamadas às APIs |
+| `src/transformacao/` | Execução das regras bronze → silver → gold, contrato de qualidade da gold (`qualidade.py`) | Chamadas às APIs |
+| `src/transformacao/sql/` | DDL e transformações SQL de cada camada em `bronze/`, `silver/`, `gold/`, numeradas na ordem de execução (`01_...sql`), e o SQL inicial de schemas, papéis e RLS (`00_schemas_roles.sql`) | Dados, senhas |
 | `src/app/` | Dashboard Streamlit (lê só a gold) | Lógica de cálculo do ranking |
-| `n8n/` | Workflow exportado em `.json` **sem credenciais** | Exportação com credenciais |
-| `site/` | Site de apoio (documentação + vitrine de dados) | Build (`dist/`), `node_modules/` |
-| `infra/` | Modelos de configuração da infraestrutura (Supabase e n8n via Docker), SQL inicial de schemas/papéis e script de backup — só com marcadores `<...>` | `.env` real, senhas, tokens, IP, nome de máquina ou domínio |
-| `docs/` | Guias (`instalacao.md`), divisão de tarefas (`responsabilidades.md`) e prints em `docs/img/` | Detalhes do servidor do squad |
-| `docs/img/` | Prints do dashboard e da execução do n8n | — |
-| raiz | `README.md`, `LICENSE`, `requirements.txt`, `requirements.lock`, `requirements-dev.txt`, `ruff.toml`, `Makefile`, `run.sh`, `run.ps1`, `.env.example`, `.gitignore` | `.env`, `.venv/`, `__pycache__/`, dados locais |
+| `src/exportacao/` | Exportação da gold para JSON (`exportar_site.py`), malhas do IBGE (`baixar_territorio.py`) e prévia do link (`gerar_previa.py`) | Regra de negócio |
+| `site/` | Site de apoio estático (HTML, CSS e JavaScript puro, sem build) | Cálculo de nota ou ranking, credenciais |
+| `site/dados/` | JSON colunares exportados da gold + malhas do IBGE; o site lê e o dashboard usa como cópia de contingência (gerado, nunca editado à mão) | Dado que não veio da gold ou do IBGE |
+| `src/pipeline.py` | Orquestração ponta a ponta (estrutura → ingestão → transformação → cópia) | Regra de negócio |
+| `n8n/` | Workflows exportados em `.json` **sem credenciais**, compose do n8n e o disparador HTTP que o n8n chama (`n8n/disparador/`) | Exportação com credenciais, `.env` real, IP, nome de máquina ou domínio interno |
+| `tests/` | Testes automatizados (pytest) que rodam sem banco e sem chaves | Testes que dependem de segredo |
+| `docs/img/` | Prints do dashboard e da execução do n8n; a apresentação em PDF fica em `docs/` | Detalhes do servidor do squad |
+| `.github/workflows/` | CI de qualidade (segredos, lint, testes, contrato da gold) | Segredos |
+| `.streamlit/` | Tema do app e modelo dos segredos (`secrets.toml.example`) | `secrets.toml` real |
+| raiz | `README.md`, `prd.md`, `spec.md`, `agents.md`, `requirements.txt`, `.env.example`, `.gitignore` | `.env`, `.venv/`, `__pycache__/`, dados locais, `output/` |
 
 ## 3. Convenções de nomes
 
@@ -43,7 +47,7 @@
 | Flags booleanas | `eh_<algo>` ou adjetivo | `eh_fim_de_semana`, `dados_incompletos` |
 | Notas do ranking | `nota_<criterio>` | `nota_poder_compra` |
 | Arquivos Python | `snake_case.py` por responsabilidade | `ibge_agregados.py`, `bcb_sgs.py` |
-| Arquivos SQL | `NN_<objeto>.sql` | `sql/silver/02_dim_municipio.sql` |
+| Arquivos SQL | `NN_<objeto>.sql` | `src/transformacao/sql/silver/01_dimensoes.sql` |
 | Funções Python | verbo + objeto | `buscar_periodos()`, `gravar_bronze()` |
 | Constantes do CONFIG | `MAIUSCULAS` | `LIMITE_VALORES_POR_CHAMADA` |
 
@@ -121,7 +125,7 @@ load_dotenv()  # credenciais vêm do .env, nunca do código
 - Funções pequenas, com docstring de uma linha. Comentários explicam o **porquê**, não o óbvio.
 - Scripts de `src/` rodam **como módulo, a partir da raiz do repositório** (`python -m src.ingestao.carga_inicial`),
   para os imports `from src.ingestao.comum import ...` funcionarem em qualquer máquina.
-- Arquivos de `sql/` são **idempotentes** (`IF NOT EXISTS`, `CREATE OR REPLACE`, `ON CONFLICT DO NOTHING`) e rodam como `etl_radar`
+- Arquivos de `src/transformacao/sql/` são **idempotentes** (`IF NOT EXISTS`, `CREATE OR REPLACE`, `ON CONFLICT DO NOTHING`) e rodam como `etl_radar`
   pelo `python -m src.transformacao.criar_estrutura`.
 
 ## 5. O assistente de IA SEMPRE deve
@@ -167,7 +171,7 @@ Formato: `tipo(escopo): descrição no imperativo, em português, até 72 caract
 | `chore` | configuração, dependências | `chore: adiciona .gitignore e .env.example` |
 | `test` | testes e validações | `test(gold): confere soma dos pesos do ranking` |
 
-Escopos: `ingestao`, `bronze`, `silver`, `gold`, `app`, `n8n`, `site`, `prd`, `spec`, `agents`, `prompts`.
+Escopos: `ingestao`, `bronze`, `silver`, `gold`, `app`, `n8n`, `ci`, `docs`, `prd`, `spec`, `agents`, `prompts`.
 
 Regras:
 - Commits pequenos e frequentes, um assunto por commit.

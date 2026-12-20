@@ -12,9 +12,9 @@
 # RADAR DE EXPANSAO - ETAPA 3: CAMADA BRONZE (CRIACAO DAS TABELAS)
 # =============================================================================
 #
-# OBJETIVO: executar, na ordem, os arquivos .sql de sql/bronze (e, quando
-#           existirem, sql/silver e sql/gold) para criar tabelas e views.
-# ENTRADA:  arquivos sql/<camada>/NN_*.sql do repositorio
+# OBJETIVO: executar, na ordem, os arquivos .sql de src/transformacao/sql/
+#           bronze, silver e gold para criar tabelas, views e funcoes.
+# ENTRADA:  arquivos src/transformacao/sql/<camada>/NN_*.sql do repositorio
 # SAIDA:    tabelas e views nos schemas bronze/silver/gold (os scripts sao
 #           idempotentes: rodar de novo nao apaga nem duplica nada)
 #
@@ -40,7 +40,7 @@
 # =============================================================================
 
 # ============================== CONFIG ==============================
-PASTA_SQL = "sql"
+PASTA_SQL = "sql"                           # relativa a esta pasta (src/transformacao)
 CAMADAS = ["bronze", "silver", "gold"]      # ordem de criacao
 # ====================================================================
 
@@ -51,6 +51,8 @@ from pathlib import Path
 from psycopg2.extensions import connection
 
 from src.ingestao.comum import conectar, configurar_log
+
+RAIZ_SQL = Path(__file__).resolve().parent / PASTA_SQL
 
 log = logging.getLogger("radar.transformacao")
 
@@ -65,7 +67,7 @@ def executar_arquivo(conn: connection, arquivo: Path) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Cria tabelas e views das camadas a partir de sql/.")
+    parser = argparse.ArgumentParser(description="Cria tabelas e views das camadas a partir de src/transformacao/sql/.")
     parser.add_argument("--camadas", nargs="+", choices=CAMADAS, default=CAMADAS)
     args = parser.parse_args()
     configurar_log()
@@ -76,7 +78,7 @@ def main() -> None:
         for camada in CAMADAS:
             if camada not in args.camadas:
                 continue
-            arquivos = sorted(Path(PASTA_SQL, camada).glob("*.sql"))
+            arquivos = sorted((RAIZ_SQL / camada).glob("*.sql"))
             if not arquivos:
                 log.info("--  %s: nenhum arquivo .sql ainda", camada)
             for arquivo in arquivos:

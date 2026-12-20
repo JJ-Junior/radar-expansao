@@ -29,7 +29,7 @@
 #
 # NOVIDADES:
 #   1. regra de negocio em funcao SQL -> a transformacao mora no banco
-#      (sql/silver/04_atualizar_silver.sql); Python e n8n so a chamam, entao
+#      (src/transformacao/sql/silver/04_atualizar_silver.sql); Python e n8n so a chamam, entao
 #      existe um unico caminho de codigo para os cenarios A e B
 #   2. jsonb_array_elements / jsonb_each_text -> "achatam" o JSON aninhado do
 #      IBGE em linhas de localidade + periodo + valor
@@ -38,7 +38,7 @@
 #   4. testes de qualidade como view (silver/gold.vw_testes_qualidade) -> esperado
 #      x obtido; o script termina com erro (exit 1) se algum teste falhar
 #   5. percentil com empates e winsorizacao (gold) -> notas 0-100 justas mesmo com
-#      muitos valores iguais ou extremos; ver sql/gold/02_atualizar_gold.sql
+#      muitos valores iguais ou extremos; ver src/transformacao/sql/gold/02_atualizar_gold.sql
 #   6. tolerancia com carencia (IPCA IBGE x BCB) -> divergencia pequena ou em mes
 #      recente vira aviso no log, nao erro; so fora da tolerancia derruba a execucao
 #      (silver.vw_ipca_divergencias; spec.md 4)

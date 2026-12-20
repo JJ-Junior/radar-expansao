@@ -1,7 +1,7 @@
 # Etapa 1 · Rascunho do prd.md (rede de academias)
 
 - **Data:** 26/11/2026
-- **Responsável:** _(a preencher)_
+- **Responsável:** José Martins
 - **Arquivos afetados:** `prd.md`
 
 ## Objetivo

@@ -39,7 +39,7 @@
 #                               codigo
 #
 # INSTALACAO: pip install pillow   (ja vem junto com o streamlit do requirements.txt)
-# COMO RODAR: python src/exportacao/gerar_previa.py
+# COMO RODAR: python -m src.exportacao.gerar_previa
 #             (o exportar_site.py chama este script no fim)
 #
 # =============================================================================

@@ -1,7 +1,7 @@
 # Etapa 5 · Trava de renda mínima nas unidades recomendadas
 
 - **Data:** 26/11/2026
-- **Responsável:** _(a preencher)_
+- **Responsável:** José Martins
 - **Arquivos afetados:** `sql/gold/` (tabelas, função, testes e permissões), `prd.md` (v0.4), `spec.md` (v0.8), `README.md`
 
 ## Objetivo

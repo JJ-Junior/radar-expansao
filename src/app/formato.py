@@ -37,7 +37,7 @@
 # =============================================================================
 
 # ============================== CONFIG ==============================
-# Cores alinhadas ao site de apoio: MARCA (limao), DADO (escala azul + laranja
+# Paleta da marca do Radar: MARCA (limao), DADO (escala azul + laranja
 # das cidades em destaque) e ESTADO (semaforo). Marca e dado nunca se misturam.
 COR_MARCA = "#c4f03b"
 COR_DESTAQUE = "#ff5a1f"
@@ -91,8 +91,8 @@ COMPONENTES = {
     "mercado_formal": ("Mercado formal", "Salário médio mensal dos empregos formais"),
 }
 
-# O que compoe a nota: o MESMO texto do site de apoio (site/js/indicadores.js). Anos entre chaves
-# vem de site/dados/meta.json ("periodos"), como no site.
+# O que compoe a nota: textos curtos de cada criterio do ranking. Anos entre chaves
+# vem de site/dados/meta.json ("periodos").
 TEXTO_CURTO_CRITERIO = {
     "mercado": "População: mais moradores, mais clientes possíveis",
     "poder_compra": "Renda por pessoa: quem pode pagar mensalidade",

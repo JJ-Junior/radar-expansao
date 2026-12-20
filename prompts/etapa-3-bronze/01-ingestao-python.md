@@ -1,7 +1,7 @@
 # Etapa 3 · Camada bronze com ingestão em Python (cenário A)
 
 - **Data:** 26/11/2026
-- **Responsável:** _(a preencher)_
+- **Responsável:** José Martins
 - **Arquivos afetados:** `sql/bronze/`, `src/ingestao/`, `src/transformacao/criar_estrutura.py`, `spec.md` (seções 3.1, 7, 8.1, 9.1 e 10), `README.md`
 
 ## Objetivo

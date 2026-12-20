@@ -1,163 +1,135 @@
-// Ponto de entrada: carrega os dados, liga as seções, o movimento e o endereço da ficha (?municipio=<código IBGE>).
+// Ponto de entrada: carrega os dados de site/dados/ e preenche a página.
+// Todo nome de cidade, número e veredito vem dos dados; o HTML só traz o texto fixo.
 
-import { carregarDados, carregarMalhas } from "./dados.js";
-import { animarHero, atualizarGatilhos, contar, iniciarMovimento, ligarAncoras, medirCabecalho, revelarAoRolar, rolarAte } from "./movimento.js";
-import { criarRadarHero } from "./hero-radar.js";
+import { carregarIndicadores, carregarMalhaUfs, carregarNucleo } from "./dados.js";
+import { dataCurta, decimal, htmlSeguro, inteiro } from "./formato.js";
+import { cidadesDeFora, faixaHtml, preencherColunas, preencherLista, textosFora } from "./cidades.js";
+import { desenharMapa } from "./mapa.js";
+import { contar, iniciarTopo, surgir } from "./movimento.js";
 import { criarPitch } from "./pitch.js";
-import { criarMacro } from "./macro.js";
-import { criarMapaRegioes } from "./mapa-regioes.js";
-import { criarCards } from "./cards.js";
-import { criarExplorar } from "./explorar.js";
-import { criarSimulador } from "./simulador.js";
-import { criarMenuMunicipio } from "./menu-municipio.js";
-import { criarFicha } from "./ficha.js";
-import { criarBusca } from "./busca.js";
-import { desenharCamadas, desenharCriterios } from "./metodologia.js";
-import { STATUS_RECOMENDACAO } from "./indicadores.js";
-import { dataCurta, decimal, htmlSeguro, inteiro, mesPorExtenso, paraData, porcento, reaisCentavos } from "./formato.js";
+import { favoraveis, preencherQuando, veredito } from "./sinais.js";
 
-const TITULO_BASE = "Radar de Expansão · Squad DROP Database";
-const TITULO_INICIAL = document.title;
+const $ = (sel, raiz = document) => raiz.querySelector(sel);
+const campos = (nome) => document.querySelectorAll(`[data-campo="${nome}"]`);
+const preencher = (nome, texto) => campos(nome).forEach((el) => { el.textContent = texto; });
 
-// ---------------------------------------------------------------- tema (escuro é o padrão da marca)
-function ligarTema() {
-  document.getElementById("botao-tema").addEventListener("click", () => {
-    const novo = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-    document.documentElement.dataset.theme = novo;
-    try { localStorage.setItem("radar-tema", novo); } catch { /* navegação privada: segue sem salvar */ }
-    document.dispatchEvent(new Event("tema-alterado"));
-  });
+/** Textos do site para os critérios (o ranking_criterio.json traz a descrição técnica, sem acento). */
+const CRITERIOS = {
+  mercado: ["Tamanho de mercado", "quantas pessoas moram na cidade"],
+  poder_compra: ["Poder de compra", "renda por pessoa: quem consegue pagar a mensalidade"],
+  espaco_competitivo: ["Espaço competitivo", "quanto menos academias por habitante, melhor"],
+  crescimento: ["Crescimento", "população crescendo traz alunos novos"],
+  riqueza: ["Riqueza local", "PIB por pessoa e se ele está crescendo"],
+  mercado_formal: ["Mercado formal", "salário dos empregos com carteira"],
+};
+
+function avisar(texto) {
+  const aviso = $("#aviso");
+  aviso.textContent = texto;
+  aviso.hidden = false;
 }
 
-// ---------------------------------------------------------------- KPIs do hero
-function preencherKpis(estado, momentoAtual) {
-  const kpi = (nome) => document.querySelector(`[data-kpi="${nome}"]`);
-  const { meta, ranking, indicadores } = estado;
-  const previa = meta.eh_previa ? " · prévia" : "";
+function preencherTopo(d) {
+  const v = veredito(d.agora);
+  const data = dataCurta(d.meta.gerado_em);
+  const n = favoraveis(d.agora);
+  const estado = `<i class="estado ${v.estado}"></i>`;
+  preencher("universo", inteiro(d.ranking.length));
+  preencher("hero-rotulo", `Radar de Expansão · rede de academias · dados de ${data}`);
+  preencher("hero-titulo-2", v.hero);
+  preencher("botao-quando", v.botao);
+  preencher("trilho-universo", `${inteiro(d.ranking.length)} cidades avaliadas`);
+  preencher("trilho-escolhidas", `${d.recomendadas.length} escolhidas`);
+  $('[data-campo="selo"]').innerHTML = `${estado} ${htmlSeguro(d.agora?.recomendacao ?? "Esperar")} · ${n} de 3 sinais favoráveis`;
+  $('[data-campo="leitura"]').innerHTML = `${estado} ${htmlSeguro(v.palavra)} <em>· dados ${data}</em>`;
+  preencherLista($('[data-campo="lista"]'), d.recomendadas);
+  if (d.meta.desatualizado) avisar("Os dados têm mais de 45 dias: a atualização automática pode ter parado.");
+}
 
-  contar(kpi("universo"), ranking.length, (v) => inteiro(Math.round(v)));
-  kpi("universo-nota").textContent = `de ${inteiro(indicadores.length)} municípios · ${inteiro(meta.populacao_minima_universo)}+ hab.`;
-
-  const primeiro = ranking[0];
-  if (primeiro) {
-    kpi("topo").innerHTML = `<a href="?municipio=${htmlSeguro(primeiro.municipio_id)}#ficha" data-id="${htmlSeguro(primeiro.municipio_id)}">${htmlSeguro(primeiro.municipio_nome)}</a>`;
-    kpi("topo-nota").textContent = `${htmlSeguro(primeiro.uf_sigla)} · nota ${decimal(primeiro.nota_final, 1)}${previa}`;
+function preencherCriterios(el, criterios) {
+  const grupos = [];
+  for (const c of criterios) {
+    const g = grupos.find((x) => x.grupo === c.grupo);
+    if (g) g.peso += c.peso; else grupos.push({ grupo: c.grupo, peso: c.peso, descricao: c.descricao });
   }
-  if (momentoAtual) {
-    kpi("momento").innerHTML = `<i class="ponto-estado ponto-estado--${STATUS_RECOMENDACAO[momentoAtual.recomendacao] ?? "neutro"}"></i><span>${htmlSeguro(momentoAtual.recomendacao)}</span>`;
-    kpi("momento-nota").textContent = momentoAtual.ref_cambio
-      ? `dados até ${dataCurta(momentoAtual.ref_cambio)}${previa}`
-      : `${mesPorExtenso(paraData(momentoAtual.mes))}${previa}`;
+  const maior = Math.max(...grupos.map((g) => g.peso));
+  el.innerHTML = grupos.map((g, i) => {
+    const [nome, texto] = CRITERIOS[g.grupo] ?? [g.grupo, g.descricao ?? ""];
+    return `<li class="criterio surge" style="--i:${i}">
+      <span class="criterio__peso" data-contar="${Math.round(g.peso * 100)}">${Math.round(g.peso * 100)}%</span>
+      <div><div class="criterio__trilha"><div class="criterio__barra" style="--w:${((100 * g.peso) / maior).toFixed(1)}%;--o:${(1 - i * 0.12).toFixed(2)}"></div></div>
+      <h3>${htmlSeguro(nome)}</h3><p>${htmlSeguro(texto)}</p></div>
+    </li>`;
+  }).join("");
+  el.querySelectorAll("[data-contar]").forEach((s) => contar(s, +s.dataset.contar, (x) => `${Math.round(x)}%`));
+}
+
+function preencherNumeros(el, meta) {
+  const camadas = Object.values(meta.camadas ?? {}).filter(Boolean);
+  const tabelas = camadas.reduce((s, c) => s + c.length, 0);
+  const gold = (meta.camadas?.gold ?? []).reduce((s, t) => s + (t.linhas ?? 0), 0);
+  el.innerHTML = [
+    tabelas && `${inteiro(tabelas)} tabelas`,
+    gold && `${inteiro(gold)} linhas na camada gold`,
+    `atualizado em ${dataCurta(meta.gerado_em)}`,
+  ].filter(Boolean).map((t) => `<li>${t}</li>`).join("");
+}
+
+function preencherOnde(d, indicadores) {
+  const colunas = $('[data-campo="colunas"]');
+  preencherColunas(colunas, d.recomendadas, d.ranking.length, d.criterios, indicadores);
+  colunas.querySelectorAll("[data-contar]").forEach((el) => contar(el, +el.dataset.contar, (x) => decimal(x, 1)));
+
+  const trava = d.parametro("nota_minima_poder_compra", 50);
+  const fora = cidadesDeFora(d.ranking, d.recomendadas, indicadores, trava);
+  const secao = $("#fora");
+  if (fora.length) {
+    const { titulo, texto } = textosFora(fora, trava);
+    preencher("fora-titulo", titulo);
+    preencher("fora-texto", texto);
+    $('[data-campo="faixa"]').innerHTML = faixaHtml(d.recomendadas, fora, d.ranking.length);
+    secao.hidden = false;
   }
-  kpi("data").textContent = dataCurta(meta.gerado_em);
-  const p = meta.periodos ?? {};
-  kpi("data-nota").textContent = [p.populacao && `população ${p.populacao}`, p.pib && `PIB ${p.pib}`, p.academias && `academias ${p.academias}`].filter(Boolean).join(" · ");
-
-  document.getElementById("rodape-gerado").textContent = `Dados gerados em ${dataCurta(meta.gerado_em)} (${meta.eh_previa ? "prévia direto das APIs" : "camada gold"}${meta.desatualizado ? "; possivelmente desatualizados" : ""}).`;
+  surgir();
 }
 
-// ---------------------------------------------------------------- letreiro com números reais
-function montarLetreiro(estado, { atual, linhaAtual, agora }) {
-  const ultimoDolar = [...estado.macro].reverse().find((l) => l.dolar_medio !== null);
-  const ultimoIpca = [...estado.macro].reverse().find((l) => l.ipca_12m !== null);
-  const primeiro = estado.ranking[0];
-  const dia = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-  const itens = [
-    agora ? ["Selic", `${decimal(agora.selic_meta, 2)}% a.a.`] : linhaAtual && ["Selic", `${decimal(linhaAtual.selic_meta, 2)}% a.a.`],
-    agora ? ["IPCA 12 meses", porcento(agora.ipca_12m, 2)] : ultimoIpca && ["IPCA 12 meses", porcento(ultimoIpca.ipca_12m, 2)],
-    agora ? [`Dólar ${dia(agora.ref_cambio)}`, reaisCentavos(agora.dolar_ultimo, 2)] : ultimoDolar && ["Dólar", reaisCentavos(ultimoDolar.dolar_medio, 2)],
-    ["Cidades no radar", inteiro(estado.ranking.length)],
-    primeiro && ["1ª do ranking", `${primeiro.municipio_nome} ${decimal(primeiro.nota_final, 1)}`],
-    atual && ["Momento", atual.recomendacao],
-    estado.recomendadas.length && [`${estado.recomendadas.length} recomendadas`, estado.recomendadas.map((r) => r.municipio_nome).join(" · ")],
-  ].filter(Boolean);
-  const grupo = (oculto) => `<div class="letreiro__grupo" ${oculto ? 'aria-hidden="true"' : ""}>${itens.map(([r, v]) => `<span class="letreiro__item">${htmlSeguro(r)}<b>${htmlSeguro(v)}</b></span>`).join("")}</div>`;
-  // dois grupos iguais: o trilho anda metade da largura e recomeça sem emenda
-  document.getElementById("letreiro").innerHTML = grupo(false) + grupo(true);
-}
-
-// ---------------------------------------------------------------- início
 async function iniciar() {
-  ligarTema();
+  iniciarTopo();
   criarPitch();
-  iniciarMovimento();
-  ligarAncoras();
-
-  let estado;
+  surgir();
+  // as três cargas começam juntas; o topo não espera o arquivo grande de indicadores
+  const indicadores = carregarIndicadores().catch(() => null);
+  const malha = carregarMalhaUfs().catch(() => null);
+  let d;
   try {
-    estado = await carregarDados();
+    d = await carregarNucleo();
   } catch (erro) {
-    document.getElementById("kpis").insertAdjacentHTML("afterend",
-      `<p class="previa">Não foi possível carregar os dados (${htmlSeguro(erro.message)}). Abra o site por um servidor local — veja site/README.md.</p>`);
-    throw erro;
+    console.error(erro);
+    avisar("Não foi possível carregar os dados agora. Tente recarregar a página.");
+    return;
   }
-  if (estado.meta.eh_previa) document.getElementById("aviso-previa").hidden = false;
-  medirCabecalho();
+  document.documentElement.classList.add("com-dados");
+  preencherTopo(d);
 
-  const ficha = criarFicha({ estado, aoSelecionar: selecionar });
-  const menu = criarMenuMunicipio({ estado, aoSelecionar: (id) => selecionar(id) });
-
-  /** Abre a ficha, atualiza o endereço e o título da aba. */
-  function selecionar(id, { rolar = true, historico = true } = {}) {
-    const m = estado.porId.get(id);
-    if (!m) return;
-    ficha.mostrar(id);
-    document.title = `${m.municipio_nome} (${m.uf_sigla}) · ${TITULO_BASE}`;
-    if (historico) history.pushState({ id }, "", `?municipio=${id}#ficha`);
-    atualizarGatilhos();
-    if (rolar) rolarAte(document.getElementById("ficha"));
-  }
-
-  const macro = criarMacro({ estado });
-  preencherKpis(estado, macro.atual);
-  montarLetreiro(estado, macro);
-  criarCards({ estado, aoSelecionar: selecionar });
-  criarBusca({ estado, aoSelecionar: selecionar });
-  desenharCriterios({ estado });
-  desenharCamadas({ estado });
-
-  document.querySelector('[data-kpi="topo"]').addEventListener("click", (e) => {
-    const a = e.target.closest("a[data-id]");
-    if (a) { e.preventDefault(); selecionar(Number(a.dataset.id)); }
+  const mapa = desenharMapa($("#mapa-dados"), d.recomendadas, {
+    obstaculos: [".hero__titulo", ".hero__sub", ".selo", ".hero__acoes", ".lista"],
+    // áreas esmaecidas pela máscara do mapa (computador: borda esquerda e base; celular: só a base)
+    zonasApagadas: (compacto) => compacto ? [{ x0: 0, x1: 1080, y0: 1010, y1: 1111 }]
+      : [{ x0: 0, x1: 190, y0: 0, y1: 1111 }, { x0: 0, x1: 1080, y0: 960, y1: 1111 }],
   });
+  malha.then((topo) => topo && mapa.contornos(topo));
+  document.fonts?.ready.then(() => mapa.refazer());
 
-  // ?municipio= abre a ficha direto; sem ele, a ficha mostra a 1ª do ranking como exemplo
-  const daUrl = () => Number(new URLSearchParams(location.search).get("municipio")) || null;
-  const inicial = daUrl();
-  if (inicial && estado.porId.has(inicial)) selecionar(inicial, { historico: false, rolar: false });
-  else if (estado.ranking[0]) ficha.mostrar((estado.recomendadas[0] ?? estado.ranking[0]).municipio_id, { exemplo: true });
-  window.addEventListener("popstate", () => {
-    const id = daUrl();
-    if (id && estado.porId.has(id)) selecionar(id, { historico: false, rolar: false });
-    else document.title = TITULO_INICIAL;
+  const sinais = preencherQuando($("#quando"), d.agora, d.macro, d.parametro);
+  document.querySelectorAll(".mostrador [data-contar]").forEach((el, i) => {
+    const s = sinais[i];
+    if (s?.valor != null) contar(el, s.valor, s.texto, { de: s.min });
   });
+  preencherCriterios($('[data-campo="criterios"]'), d.criterios);
+  preencherNumeros($('[data-campo="numeros"]'), d.meta);
+  surgir();
 
-  animarHero();
-  revelarAoRolar();
-
-  let simulador = null;
-  // malhas: as UFs primeiro (radar do hero), depois o resto (mapa por regiões)
-  try {
-    const { ufs } = await carregarMalhas(["ufs"]);
-    criarRadarHero({ canvas: document.getElementById("hero-radar"), topoUfs: ufs, cidades: estado.universo });
-    criarExplorar({ estado, topoUfs: ufs, aoSelecionar: selecionar, menu });
-    simulador = criarSimulador({ estado, topoUfs: ufs, aoSelecionar: selecionar, menu });
-    const outras = await carregarMalhas(["regioes", "intermediarias", "imediatas"]);
-    criarMapaRegioes({ topos: { ufs, ...outras }, estado, aoSelecionar: selecionar, menu });
-  } catch (erro) {
-    const aviso = document.getElementById("mapa-carregando");
-    if (aviso) aviso.textContent = `Não foi possível carregar o mapa (${erro.message}).`;
-    throw erro;
-  } finally {
-    atualizarGatilhos();
-    // endereço com ?municipio=: vai direto à ficha depois que o layout assentou (mapa e seções presas)
-    if (inicial && estado.porId.has(inicial)) {
-      rolarAte(document.getElementById("ficha"), { imediato: true });
-    } else if (simulador?.veioDoEndereco) {
-      // endereço com ?centro=&raio=: vai direto à simulação compartilhada
-      rolarAte(document.getElementById("simulador"), { imediato: true });
-    }
-  }
+  preencherOnde(d, await indicadores);
 }
 
 iniciar();

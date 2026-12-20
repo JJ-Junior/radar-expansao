@@ -1,7 +1,7 @@
 # Etapa 5 · Semáforo com janela móvel e alerta de curto prazo no câmbio
 
 - **Data:** 26/11/2026
-- **Responsável:** _(a preencher)_
+- **Responsável:** José Martins
 - **Arquivos afetados:** `sql/gold/` (tabelas, função, testes, permissões), `sql/silver/03_funcoes_apoio.sql`,
   `src/transformacao/executar.py`, `prd.md` (v0.6), `spec.md` (v0.13), `README.md`
 

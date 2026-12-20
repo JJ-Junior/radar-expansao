@@ -109,7 +109,7 @@ with col_rosca:
     st.plotly_chart(rosca, config={"displayModeBar": False},
                     alt="Rosca com o peso de cada um dos seis critérios.")
 
-# --- O que compoe a nota (mesmo texto do site de apoio) -----------------------------
+# --- O que compoe a nota (texto curto de cada criterio) -----------------------------
 st.subheader("O que compõe a nota")
 linhas_nota = fmt.composicao_nota(dados.ler_meta_snapshot().get("periodos"))
 for par in range(0, len(linhas_nota), 2):  # cartoes de dois em dois: o texto aparece inteiro

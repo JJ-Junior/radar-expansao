@@ -9,16 +9,17 @@
 # +======================================================================================+
 #
 # =============================================================================
-# RADAR DE EXPANSAO - ETAPA 6: SITE DE APOIO (EXPORTACAO DOS DADOS)
+# RADAR DE EXPANSAO - ETAPA 7: DADOS DO SITE DE APOIO E COPIA DO DASHBOARD
 # =============================================================================
 #
-# OBJETIVO: gerar os arquivos JSON que o site de apoio le (contrato em
-#           site/dados/README.md) a partir das tabelas da camada gold.
+# OBJETIVO: gerar os JSON que o site de apoio le e que o dashboard usa como
+#           copia de contingencia quando a API da gold nao responde
+#           (contrato em site/dados/README.md).
 # ENTRADA:  tabelas gold.* do Supabase autohospedado via Docker (conexao pelo
 #           .env, incluindo DB_SSLMODE) + contagem de linhas das camadas
 #           bronze, silver e gold
-# SAIDA:    site/dados/*.json, output/qualidade.json, output/parquet/ e
-#           site/img/previa.jpg (substitui os arquivos a cada execucao)
+# SAIDA:    site/dados/*.json, site/img/previa.jpg, output/qualidade.json e
+#           output/parquet/ (substitui os arquivos a cada execucao)
 #
 # =============================================================================
 # NOVIDADES DESTA ETAPA (vs o que voce ja aprendeu no curso)
@@ -37,11 +38,12 @@
 #                                 JSON nao conhece; vira numero comum antes
 #   4. information_schema      -> catalogo do Postgres para listar as tabelas de
 #                                 cada camada e contar as linhas
-#   5. site estatico           -> o navegador le arquivos prontos; nenhuma
-#                                 credencial do banco vai para o site
+#   5. site estatico           -> o navegador le arquivos prontos e o dashboard
+#                                 abre mesmo sem segredo; nenhuma credencial do
+#                                 banco vai para os arquivos
 #
 # INSTALACAO: pip install -r requirements.txt
-# COMO RODAR: python src/exportacao/exportar_site.py
+# COMO RODAR: python -m src.exportacao.exportar_site
 #
 # =============================================================================
 
@@ -65,7 +67,7 @@ ORDEM = {                     # ordenacao das linhas em cada arquivo
     "momento_expansao": "mes",
     "momento_atual": "momento_id",
 }
-CAMADAS = ["bronze", "silver", "gold"]   # contagem de linhas para a secao "Dados"
+CAMADAS = ["bronze", "silver", "gold"]   # contagem de linhas (meta.json)
 POPULACAO_MINIMA = 50_000                # so informativo no meta.json (o corte vale na gold)
 ANO_CENSO = 2022
 CASAS_DECIMAIS = 6
@@ -84,7 +86,7 @@ from typing import Any
 
 import pandas as pd
 
-from src.quality.validar import escrever_relatorio, validar_gold
+from src.transformacao.qualidade import escrever_relatorio, validar_gold
 
 RAIZ = Path(__file__).resolve().parents[2]
 PASTA_SAIDA = RAIZ / "site" / "dados"
@@ -136,7 +138,7 @@ def maior_ano(df: pd.DataFrame, coluna: str) -> int | None:
 
 
 def ler_gold() -> dict[str, Any]:
-    """Le as tabelas gold.* e os metadados que o site mostra."""
+    """Le as tabelas gold.* e os metadados que o dashboard mostra."""
     engine = conectar_banco()
     try:
         tabelas = {t: pd.read_sql(f"SELECT * FROM {SCHEMA_GOLD}.{t} ORDER BY {ORDEM[t]}", engine) for t in TABELAS}
@@ -190,7 +192,7 @@ def preparar(df: pd.DataFrame) -> pd.DataFrame:
         elif df[coluna].dtype == object and df[coluna].map(lambda v: isinstance(v, Decimal)).any():
             df[coluna] = df[coluna].map(lambda v: float(v) if isinstance(v, Decimal) else v)
         elif df[coluna].dtype == object or pd.api.types.is_string_dtype(df[coluna]):
-            # colunas char(2) do Postgres vem com espaco no fim ("N "); o site compara siglas exatas
+            # colunas char(2) do Postgres vem com espaco no fim ("N "); o dashboard compara siglas exatas
             df[coluna] = df[coluna].map(lambda v: v.rstrip() if isinstance(v, str) else v)
     return df
 
@@ -267,7 +269,7 @@ def conferir(tabelas: dict[str, pd.DataFrame]) -> None:
 
 
 def main() -> None:
-    print("Exportando dados do site a partir da camada gold ...")
+    print("Exportando os dados do site (e da copia do dashboard) a partir da camada gold ...")
     dados = ler_gold()
     relatorio = validar_gold(dados["tabelas"])
     escrever_relatorio(relatorio, ARQUIVO_QUALIDADE)
@@ -296,11 +298,11 @@ def main() -> None:
     print("  site/dados/meta.json")
 
     # a imagem de previa do link (site/img/previa.jpg) mostra o momento e as recomendadas: refaz junto
-    from gerar_previa import gerar as gerar_previa
+    from src.exportacao.gerar_previa import gerar as gerar_previa
     try:
         gerar_previa()
     except Exception as erro:  # sem navegador na maquina: os dados ficam prontos mesmo assim
-        print(f"  aviso: previa do link nao foi gerada ({erro}); rode src/exportacao/gerar_previa.py depois")
+        print(f"  aviso: previa do link nao foi gerada ({erro}); rode python -m src.exportacao.gerar_previa depois")
     print("Pronto.")
 
 

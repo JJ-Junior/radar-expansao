@@ -183,7 +183,7 @@ def buscar_tabela_api(tabela: str, ordem: str, url: str, cabecalhos: Mapping[str
 
 
 def ler_json_colunar(caminho: Path) -> pd.DataFrame:
-    """Le e valida um JSON no formato {colunas, linhas} do site de apoio."""
+    """Le e valida um JSON no formato {colunas, linhas} da copia de contingencia."""
     conteudo = json.loads(caminho.read_text(encoding="utf-8"))
     colunas = conteudo.get("colunas")
     linhas = conteudo.get("linhas")
