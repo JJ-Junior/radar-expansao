@@ -16,6 +16,7 @@ Projeto Integrador do Data Challenger 2 da Pós Tech em Engenharia de Dados & IA
 | | |
 |---|---|
 | **Dashboard publicado** | **https://radar-expansao.streamlit.app** |
+| **Espelho do dashboard (autohospedado)** | https://radar-app.lovelearning.com.br — mesmo app e mesma gold; use se o app do Streamlit Cloud estiver hibernando — ele acorda em ~30 s com o botão *Yes, get this app back up!* |
 | **Site de apoio** | https://radar-expansao.lovelearning.com.br — a resposta em uma página, para o diretor ([seção 4.1](#41-site-de-apoio)) |
 | **Repositório** | https://github.com/JJ-Junior/radar-expansao |
 | **Planejamento** | [`prd.md`](prd.md) (o que o cliente quer) · [`spec.md`](spec.md) (como construímos) · [`agents.md`](agents.md) (regras para o assistente de IA) |
@@ -111,15 +112,16 @@ Endpoints, modelo de cada tabela, regras de transformação e os dois cenários 
 
 ### 3.1 As três camadas, populadas
 
-| Camada | O que guarda | Tabelas (linhas na carga de 20/12/2026, 11:36) |
+| Camada | O que guarda | Tabelas (linhas na carga final de 20/12/2026, depois do diário automático das 13:38) |
 |---|---|---|
-| **bronze** — o cofre | a resposta da API **exatamente como veio** (`payload` jsonb + texto original), com fonte, endpoint, parâmetros, URL, lote, data/hora e hash. Só recebe `INSERT` | `api_resposta` (459), `execucao` (195), `trava_carga` (1) |
+| **bronze** — o cofre | a resposta da API **exatamente como veio** (`payload` jsonb + texto original), com fonte, endpoint, parâmetros, URL, lote, data/hora e hash. Só recebe `INSERT` | `api_resposta` (459), `execucao` (202), `trava_carga` (1) |
 | **silver** — o que o negócio entende | JSON "achatado" em localidade + período + valor, tipos convertidos, `"-"`/`"..."`/`"X"` → nulo **com flag do motivo**, sem duplicatas, códigos padronizados; **toda linha guarda o `bronze_id`** | `dim_regiao` (5), `dim_uf` (27), `dim_municipio` (5.571), `dim_calendario` (11.322), `dim_indicador` (19), `fato_indicador_municipal` (969.202), `fato_indicador_macro` (7.682) |
-| **gold** — pronta para consumo | uma tabela por pergunta do `prd.md`, recalculada inteira a cada carga, com testes de qualidade no banco | `indicadores_municipio` (5.571), `ranking_expansao` (687), `ranking_criterio` (7), `parametro_ranking` (10), `contexto_macro` (144), `momento_expansao` (70), `momento_atual` (1) |
+| **gold** — pronta para consumo | uma tabela por pergunta do `prd.md`, recalculada inteira a cada carga, com testes de qualidade no banco | `indicadores_municipio` (5.571), `ranking_expansao` (687), `ranking_criterio` (7), `parametro_ranking` (18), `contexto_macro` (144), `momento_expansao` (70), `momento_atual` (1) |
 
 ![Contagem de linhas das três camadas, na página "Como o ranking é calculado"](docs/img/dashboard-camadas-bronze-silver-gold.png)
 
-*O print é anterior à carga de 20/12; as contagens da tabela acima são as de depois da carga.*
+*Página "Como o ranking é calculado" com a contagem de linhas da exportação final (20/12/2026 13:48), igual à tabela acima.
+Como conferir no próprio banco: seção 5.4.*
 
 ### 3.2 Dicionário da gold (contrato de leitura)
 
@@ -127,7 +129,7 @@ Endpoints, modelo de cada tabela, regras de transformação e os dois cenários 
 |---|---|---|---|
 | `gold.indicadores_municipio` | 1 linha por município | `populacao`, `crescimento_pop_aa`, `pib_mil_reais`, `pib_per_capita`, `renda_dom_per_capita`, `academias_por_10mil_hab`, `salario_medio`, `latitude`/`longitude`, `populacao_projetada`, `lacuna_academias` | P1, P3, P4, P9 |
 | `gold.ranking_expansao` | 1 linha por município com ≥ 50 mil hab. | `nota_<criterio>` (0–100), `nota_final`, `posicao_brasil`/`_regiao`/`_uf`, `recomendado_top5`, `ordem_recomendacao`, `dados_incompletos` | P2, P5, P8 |
-| `gold.ranking_criterio` | 1 linha por critério | `peso`, `sentido`, `fonte`, `versao_pesos` | P8 |
+| `gold.ranking_criterio` | 1 linha por critério | `peso`, `sentido`, `fonte`, `versao_pesos` (`prd-v0.4`: os pesos foram definidos na v0.4 do `prd.md` e mantidos sem alteração até a versão atual) | P8 |
 | `gold.parametro_ranking` | 1 linha por parâmetro | travas, limiares do semáforo e premissas do simulador (`valor`, `descricao`) | P7, P8, P9 |
 | `gold.contexto_macro` | 1 linha por mês | `selic_meta`, `dolar_medio`, `ipca_mensal`, `ipca_12m`, variações em 12 meses, `mes_parcial` | P6 |
 | `gold.momento_atual` | 1 linha (hoje) | `sinal_juros`/`_inflacao`/`_cambio`, `pontuacao`, `recomendacao`, `justificativa`, datas de referência | P7 |
@@ -166,6 +168,8 @@ sem chamar as APIs de novo (`python -m src.transformacao.executar`).
 **https://radar-expansao.streamlit.app** — feito para o diretor de expansão entender em 30 segundos quais cidades
 priorizar e por quê. Prints do app publicado, lendo a gold ao vivo (20/12/2026):
 
+> **Espelho autohospedado:** https://radar-app.lovelearning.com.br (mesmo app, mesma gold) — use se o app do Streamlit Cloud estiver hibernando — ele acorda em ~30 s com o botão *Yes, get this app back up!*.
+
 | Visão geral: semáforo e as 5 recomendadas | Mapa das 687 cidades avaliadas |
 |---|---|
 | ![Visão geral](docs/img/dashboard-visao-geral.png) | ![Mapa](docs/img/dashboard-mapa.png) |
@@ -184,7 +188,7 @@ priorizar e por quê. Prints do app publicado, lendo a gold ao vivo (20/12/2026)
 | **Simulador de região** | qualquer cidade + raio de 10 a 300 km: ranking local, população projetada e espaço estimado para novas academias | P9 |
 | **Momento econômico** | Selic, IPCA (mês e 12 meses) e dólar no tempo + linha do tempo do semáforo mês a mês | P6, P7 |
 | **Como o ranking é calculado** | critérios, pesos, sentido e fontes lidos da gold, regras do cálculo e do semáforo, e o caminho bronze → silver → gold com a contagem de linhas | P8 |
-| Bairros *(extensão experimental)* | desce da cidade ao bairro quando o módulo de bairros está instalado no banco; sem ele, mostra um aviso (fora do escopo, `spec.md` §12) | — |
+| Bairros *(piloto sob demanda)* | desce da cidade ao bairro (setores do Censo 2022, CNEFE e academias ativas do CNPJ da Receita Federal); é um piloto do próximo passo, calculado fora das camadas oficiais e marcado como tal na página (fora do escopo, `spec.md` §12) | — |
 
 O app só lê e apresenta: ranking, notas, lista recomendada e semáforo vêm prontos da gold; só a distância do simulador
 (haversine) é calculada no app. Leitura pela API REST com cache de 10 minutos ([`src/app/dados.py`](src/app/dados.py)).
@@ -228,14 +232,16 @@ duplica fatos quando as duas origens trazem o mesmo dado. Comparação completa 
 
 ![Radar · Cenário A executado de ponta a ponta, todos os nós do caminho de sucesso em verde](docs/img/n8n/01-cenario-a-execucao-ponta-a-ponta-sucesso.jpg)
 
-*Radar · Cenário A em 20/12/2026 às 11:32: gatilho → saúde do container → disparo (202) → consulta do job → resultado → resumo.*
+*Radar · Cenário A em 20/12/2026 às 11:32, **execução manual de demonstração** (botão *Execute workflow*, mesmo fluxo que a
+agenda dispara): gatilho → saúde do container → disparo (202) → consulta do job → resultado → resumo. As execuções
+**automáticas** estão na seção 5.3.*
 
-| Gatilho: segunda, quarta e sexta, 06:00 | `GET /saude`: container livre, commit `4849fdb` (main) |
+| Gatilho: segunda, quarta e sexta, 06:00 | `GET /saude` na execução **automática** do diário (20/12 13:38:32): container livre, no commit `d54bb38` da `main` |
 |---|---|
-| ![Gatilho do cenário A](docs/img/n8n/02-no-gatilho-seg-qua-sex-06h.jpg) | ![Saúde do container de ETL](docs/img/n8n/03-no-saude-radar-etl-livre.jpg) |
+| ![Gatilho do cenário A](docs/img/n8n/02-no-gatilho-seg-qua-sex-06h.jpg) | ![Saúde do container de ETL no commit da main](docs/img/n8n/16-saude-radar-etl-commit-d54bb38.jpg) |
 | **`POST /rodar/cenario-a` com a credencial *Header Auth* (só o nome aparece): job aceito com `job_id`** | **Resultado do job assíncrono: HTTP 200 e o resumo por recurso da bronze** |
 | ![Disparo do cenário A](docs/img/n8n/04-no-dispara-cenario-a-202-job-id.jpg) | ![Resultado do job](docs/img/n8n/05-no-resultado-do-job-200.jpg) |
-| **Resumo: `sucesso`, `com_novidade`, 14 recursos, 2 respostas novas; carga 3,9 s e silver + gold 20,2 s** | **Radar · Cenário A · diário às 11:35, todos os nós em verde** |
+| **Resumo: `sucesso`, `com_novidade`, 14 recursos, 2 respostas novas; carga 3,9 s e silver + gold 20,2 s** | **Radar · Cenário A · diário às 11:35 (execução manual de demonstração), todos os nós em verde** |
 | ![Resumo do sucesso](docs/img/n8n/06-no-resumo-do-sucesso-silver-gold.jpg) | ![Execução do job diário](docs/img/n8n/07-cenario-a-diario-execucao-sucesso.jpg) |
 | **Resumo do diário: 3 séries do BCB `sem_novidade` (já atualizadas às 11:32), silver e gold recalculadas** | **Alerta de falha: registra em `bronze.execucao` e avisa no Telegram; teste controlado em 20/12 11:55, todos os nós em verde** |
 | ![Resumo do job diário](docs/img/n8n/08-cenario-a-diario-resumo-bcb-silver-gold.jpg) | ![Workflow de alerta de falha com o Telegram](docs/img/n8n/11-cenario-a-erro-com-telegram-teste-ok.jpg) |
@@ -246,8 +252,8 @@ duplica fatos quando as duas origens trazem o mesmo dado. Comparação completa 
 
 ![Lista de execuções do n8n](docs/img/n8n/10-lista-de-execucoes.jpg)
 
-*Lista de execuções: o diário (11:35) e o Cenário A (11:32) com sucesso; a versão anterior, síncrona, com sucesso às
-11:19. A linha de erro é a execução **automática** de segunda 14/12 às 06:00: o BCB respondeu HTTP 503 nas séries do dólar
+*Lista de execuções: o diário (11:35) e o Cenário A (11:32) com sucesso, as duas **manuais** (ícone de teste); a versão
+anterior, síncrona, com sucesso às 11:19, também manual. A linha de erro é a execução **automática** de segunda 14/12 às 06:00: o BCB respondeu HTTP 503 nas séries do dólar
 (10813) e do IPCA (433). O fluxo registrou a falha em `bronze.execucao`, a gold anterior foi mantida e a carga seguinte
 trouxe os dados que faltavam.*
 
@@ -273,18 +279,88 @@ Retrato do banco antes (11:15) e depois (11:36) das cargas de 20/12/2026. O IBGE
 
 Depois da carga: testes de qualidade **gold 31/31** e **silver 14/14** aprovados.
 
+Depois desse retrato, `bronze.execucao` chegou a **202** linhas: +4 alertas de falha gravados nos testes do Telegram
+(11:54 a 12:03, seção 5.1) e +3 recursos do diário automático das 13:38 (seção 5.3), sem resposta nova. As outras
+contagens não mudaram; a tabela da seção 3.1 mostra a carga final.
+
 ### 5.3 Prova de que roda sozinho
 
-O n8n guarda o histórico de execuções por 7 dias; as rodadas agendadas mais antigas estão em `bronze.execucao`, onde
-`disparado_por = 'agenda_n8n'` marca o que o n8n disparou.
+**Como se distingue uma execução automática:** ela começa no horário da agenda (06:00 no completo, 05:00 no diário) e,
+na lista de execuções do n8n, aparece **sem o ícone de teste** (as manuais, pelo botão *Execute workflow*, têm o ícone).
+O campo `disparado_por = 'agenda_n8n'` diz só que a rodada veio do n8n; quem a iniciou, a agenda ou um clique, se vê pelo
+horário. O n8n guarda o histórico por 7 dias; as rodadas mais antigas ficam em `bronze.execucao`.
 
-| Execução | Resultado |
+| Execução automática | Workflow | Resultado |
+|---|---|---|
+| segunda 30/11/2026 06:00 | Radar · Cenário A | sucesso: 14 recursos, 2 respostas novas do BCB, silver e gold recalculadas |
+| segunda 07/12/2026 06:00 | Radar · Cenário A | sucesso: 14 recursos, 2 respostas novas do BCB, silver e gold recalculadas |
+| segunda 14/12/2026 06:00 | Radar · Cenário A | **falha tratada**: o BCB respondeu HTTP 503 no dólar e no IPCA; a falha ficou registrada e a gold anterior foi mantida |
+| domingo 20/12/2026 13:38 | Radar · Cenário A · diário | sucesso (execução 402, 21,9 s): 3 séries do BCB sem publicação nova, silver, gold e semáforo recalculados, container no commit `d54bb38` |
+
+A de 20/12 é a versão da entrega rodando pela agenda: para registrar a prova no mesmo dia, o gatilho do diário foi movido
+para 13:38, publicado às 13:31 e devolvido a **todo dia 05:00** às 13:39. O Cenário A completo não foi alterado.
+
+| Lista de execuções do diário: 13:38:32 **automática** (sem ícone de teste) × 11:35:10 manual (com o ícone) | Resumo da execução automática: `sucesso`, carga 1,4 s e transformação 20,4 s, commit `d54bb38` |
 |---|---|
-| Cenário B, 1ª carga pelo n8n (27/11/2026) | sucesso: 14 recursos, 368 chamadas, 0 erro, transformação ok, trava solta (3 min 48 s); ranking e semáforo iguais aos do A |
-| Cenário A agendado, segunda 30/11/2026 06:00 | sucesso (2 respostas novas do BCB) |
-| Cenário A agendado, segunda 07/12/2026 06:00 | sucesso (2 respostas novas do BCB) |
-| Cenário A agendado, segunda 14/12/2026 06:00 | **erro registrado**: BCB com HTTP 503 no dólar e no IPCA; a gold anterior foi mantida |
-| Cenário A e diário com a versão da entrega, 20/12/2026 11:32 e 11:35 | sucesso (seção 5.1) |
+| ![Execução automática do diário](docs/img/n8n/17-diario-execucao-automatica-de-producao.jpg) | ![Resumo da execução automática](docs/img/n8n/18-diario-automatico-resumo-sucesso.jpg) |
+
+Consulta que lista as rodadas no banco, com o horário de início de cada uma:
+
+```sql
+SELECT to_char(min(iniciado_em) AT TIME ZONE 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI') AS inicio,
+       min(disparado_por)                                AS disparado_por,
+       count(*) FILTER (WHERE recurso <> 'rodada')       AS recursos,
+       string_agg(DISTINCT status, ', ')                 AS status,
+       sum(respostas_novas)                              AS respostas_novas
+FROM   bronze.execucao
+GROUP  BY rodada_id
+ORDER  BY min(iniciado_em);
+```
+
+### 5.4 Como o avaliador confere o banco
+
+O banco é um Supabase autohospedado, sem acesso público de escrita. Quem avalia confere por três caminhos:
+
+1. **Contagem das três camadas**, na página *Como o ranking é calculado* do dashboard (print da seção 3.1), com os mesmos
+   números da tabela da seção 3.1.
+2. **Prints do banco**, tirados no SQL Editor do Supabase Studio, só com leitura, depois do diário automático de 20/12/2026:
+
+| Print 19: as 17 tabelas das camadas bronze, silver e gold com a contagem de linhas (iguais às da seção 3.1) | Print 20: as quatro rodadas **automáticas** do n8n registradas em `bronze.execucao` (as da tabela da seção 5.3) |
+|---|---|
+| ![Contagem de linhas das três camadas no Supabase Studio](docs/img/banco/19-studio-contagens-bronze-silver-gold.jpg) | ![Execuções automáticas do n8n no Supabase Studio](docs/img/banco/20-studio-execucoes-automaticas.jpg) |
+
+3. **As consultas**, que qualquer pessoa com acesso de leitura roda no SQL Editor. Além do rastreio da gold até a bronze
+   (seção 3.3), estas duas geram os prints acima:
+
+```sql
+-- Print 19: tabelas das camadas bronze, silver e gold com a contagem de linhas
+-- (no print, o mesmo resultado aparece formatado em colunas, uma por camada)
+select table_schema as camada, table_name as tabela,
+       (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from %I.%I', table_schema, table_name),
+                                            false, true, '')))[1]::text::bigint as linhas
+from   information_schema.tables
+where  table_schema in ('bronze', 'silver', 'gold') and table_type = 'BASE TABLE'
+order  by 1, 2;
+
+-- Print 20: rodadas AUTOMÁTICAS do n8n, identificadas pelo horário da agenda
+-- (completo às 06:00 e o diário agendado de 20/12 às 13:38), em horário de Brasília
+select to_char(min(iniciado_em) at time zone 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI') as inicio_brasilia,
+       case when to_char(min(iniciado_em) at time zone 'America/Sao_Paulo', 'HH24:MI') = '06:00'
+            then 'Cenário A (agenda 06:00)' else 'Cenário A · diário (agenda)' end   as workflow_n8n,
+       count(*) filter (where recurso <> 'rodada')     as recursos,
+       count(*) filter (where status = 'sucesso')      as com_novidade,
+       count(*) filter (where status = 'sem_novidade') as sem_novidade,
+       count(*) filter (where status = 'erro')         as erros,
+       case when bool_or(status = 'erro')
+            then 'falha tratada: BCB fora do ar (503), registrada na bronze' else 'sucesso' end as resultado
+from   bronze.execucao
+where  disparado_por = 'agenda_n8n'
+  and (to_char(iniciado_em at time zone 'America/Sao_Paulo', 'DD/MM HH24:MI') in ('30/11 06:00', '07/12 06:00', '14/12 06:00')
+       or ((iniciado_em at time zone 'America/Sao_Paulo')::date = '2026-12-20'
+           and to_char(iniciado_em at time zone 'America/Sao_Paulo', 'HH24:MI') = '13:38'))
+group  by date_trunc('minute', iniciado_em)
+order  by min(iniciado_em);
+```
 
 ## 6. Como rodar o projeto
 
@@ -334,6 +410,8 @@ roda sozinha (`python -m src.ingestao.carga_incremental --fonte bcb`). Rodar de 
 
 **Publicar no Streamlit Cloud:** *Create app* → repositório `JJ-Junior/radar-expansao`, arquivo `src/app/app.py`; em
 *Advanced settings*, Python 3.12 e os três segredos acima. Sem o aviso "Dados de …" no topo, o app está lendo a API.
+O app gratuito do Streamlit Cloud hiberna depois de um tempo sem visitas; por isso o squad mantém o mesmo app num
+espelho autohospedado, https://radar-app.lovelearning.com.br (útil se o app do Streamlit Cloud estiver hibernando — ele acorda em ~30 s com o botão *Yes, get this app back up!*).
 
 **Automação:** suba o n8n ([`n8n/compose.yml`](n8n/compose.yml)) e o container de ETL
 ([`n8n/disparador/`](n8n/disparador/)) na mesma rede Docker do banco, importe os workflows e crie as duas credenciais

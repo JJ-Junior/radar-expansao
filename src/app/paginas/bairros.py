@@ -215,10 +215,16 @@ def limpar_cache() -> None:
 
 # ------------------------------------------------------------------ pagina
 
-st.title("Bairros")
+st.title("Bairros · piloto sob demanda")
 st.caption(
     "Dentro de uma cidade, quais bairros juntam mais público com renda e menos academias por perto. "
     "O resultado de cada cidade é calculado uma vez, sob demanda, e fica guardado."
+)
+st.warning(
+    "**Piloto, fora do escopo do desafio.** O ranking oficial do Radar é o de cidades (bronze → silver → gold deste "
+    "repositório). Os bairros são um teste do próximo passo, calculado fora das camadas oficiais com setores do Censo "
+    "2022 (IBGE), endereços do CNEFE (IBGE) e academias ativas do CNPJ (Receita Federal), sem dado pessoal.",
+    icon=":material/science:",
 )
 if conexao() is None:
     st.info("O cálculo de bairros sob demanda precisa da conexão com a API da camada gold, que não está "
@@ -626,19 +632,20 @@ else:
 colunas = {
     "posicao": st.column_config.NumberColumn("Pos.", format="%dº", width="small"),
     "unidade_nome": st.column_config.TextColumn("Bairro", pinned=True, width="medium"),
-    "nota_final": st.column_config.ProgressColumn("Nota", min_value=0, max_value=100, format="%.1f",
-                                                  color=fmt.COR_DADO, width="small"),
-    "populacao": st.column_config.NumberColumn("População", format="localized", width="small"),
-    "pop_20_59": st.column_config.NumberColumn("20 a 59 anos", format="localized", width="small"),
-    "renda_media_resp": st.column_config.NumberColumn("Renda (R$)", format="localized", width="small",
+    "nota_final": st.column_config.NumberColumn("Nota", width="small", help="Nota de 0 a 100."),
+    "nota_final_barra": fmt.barra_nota(fmt.COR_DADO, width="small"),
+    "populacao": st.column_config.NumberColumn("População", width="small"),
+    "pop_20_59": st.column_config.NumberColumn("20 a 59 anos", width="small"),
+    "renda_media_resp": st.column_config.NumberColumn("Renda (R$)", width="small",
                                                       help="Renda média do responsável pelo domicílio (Censo 2022)."),
     "acad_raio": st.column_config.NumberColumn("Academias", format="%d", width="small",
                                                help=f"Academias no raio de {fmt.numero(raio, 1)} km do centro do bairro."),
-    "acad_raio_10k": st.column_config.NumberColumn("Por 10 mil", format="%.2f", width="small",
+    "acad_raio_10k": st.column_config.NumberColumn("Por 10 mil", width="small",
                                                    help="Academias no raio por 10 mil habitantes do raio."),
 }
 colunas_notas = {
     "posicao": colunas["posicao"], "unidade_nome": colunas["unidade_nome"], "nota_final": colunas["nota_final"],
+    "nota_final_barra": colunas["nota_final_barra"],
     **{c: st.column_config.NumberColumn(ROTULO_COMPONENTE[c], format="%.0f", width="small") for c in NOTAS},
     "frase": st.column_config.TextColumn("Leitura", width="large"),
 }
@@ -646,19 +653,22 @@ if not concorrencia_ok:
     for coluna in ("acad_raio", "acad_raio_10k"):
         colunas.pop(coluna)
     colunas_notas.pop("nota_espaco")
-colunas = {c: v for c, v in colunas.items() if c in unidades}
-colunas_notas = {c: v for c, v in colunas_notas.items() if c in unidades}
+colunas = {c: v for c, v in colunas.items() if c in unidades or c == "nota_final_barra"}
+colunas_notas = {c: v for c, v in colunas_notas.items() if c in unidades or c == "nota_final_barra"}
+CASAS_BAIRRO = {"nota_final": 1, "populacao": 0, "pop_20_59": 0, "renda_media_resp": 0, "acad_raio_10k": 2}
+BARRA_BAIRRO = {"nota_final_barra": "nota_final"}
 if not elegiveis.empty:
-    tabela_ranking = elegiveis[list(colunas)]
-    if not escolhida.empty and escolhida.index[0] in tabela_ranking.index:
+    tabela_ranking = fmt.tabela_br(elegiveis, list(colunas), CASAS_BAIRRO, BARRA_BAIRRO)
+    if not escolhida.empty and escolhida.index[0] in elegiveis.index:
         marcada = escolhida.index[0]
-        tabela_ranking = tabela_ranking.style.apply(
+        tabela_ranking = tabela_ranking.apply(
             lambda linha: [f"background-color: {COR_LINHA_ESCOLHIDA}" if linha.name == marcada else ""] * len(linha),
             axis=1)
     st.dataframe(tabela_ranking, column_config=colunas, hide_index=True,
                  alt="Ranking dos bairros com nota, população, renda e academias no raio.")
     with st.expander("Notas por componente e leitura de cada bairro"):
-        st.dataframe(elegiveis[list(colunas_notas)], column_config=colunas_notas, hide_index=True)
+        st.dataframe(fmt.tabela_br(elegiveis, list(colunas_notas), CASAS_BAIRRO, BARRA_BAIRRO),
+                     column_config=colunas_notas, hide_index=True)
 pesos = resumo.get("pesos") or {}
 pesos = json.loads(pesos) if isinstance(pesos, str) else pesos
 st.caption(
@@ -670,7 +680,7 @@ if not fora.empty:
     with st.expander(f"Fora do ranking: {len(fora)} {'bairro' if len(fora) == 1 else 'bairros'} "
                      f"(menos de {fmt.numero(pop_min)} hab. ou área rural)"):
         colunas_fora = ["unidade_nome", "populacao", "renda_media_resp"]
-        st.dataframe(fora[colunas_fora].sort_values("populacao", ascending=False),
+        st.dataframe(fmt.tabela_br(fora.sort_values("populacao", ascending=False), colunas_fora, CASAS_BAIRRO),
                      column_config={c: colunas[c] for c in colunas_fora}, hide_index=True)
 st.download_button(
     "Baixar CSV dos bairros",

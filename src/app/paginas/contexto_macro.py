@@ -123,6 +123,8 @@ with st.container(horizontal=True):
             help="Cotação diária do Banco Central no último dia com dado, registrada na última exportação.",
         )
 
+st.caption(fmt.DOLAR_QUAL_E_QUAL)
+
 semaforo = dados.semaforo_atual()
 if semaforo["tipo"] == "atual":
     st.caption(

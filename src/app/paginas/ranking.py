@@ -204,9 +204,9 @@ COLUNAS = {
     "municipio_nome": st.column_config.TextColumn("Município", pinned=True),
     "uf_sigla": st.column_config.TextColumn("Estado", width="small"),
     "regiao_nome": st.column_config.TextColumn("Região do país"),
-    "populacao": st.column_config.NumberColumn("População", format="localized"),
-    "nota_final": st.column_config.ProgressColumn("Nota final", min_value=0, max_value=100,
-                                                  format="%.1f", color=fmt.COR_DADO),
+    "populacao": st.column_config.NumberColumn("População"),
+    "nota_final": st.column_config.NumberColumn("Nota final", help="Nota de 0 a 100."),
+    "nota_final_barra": fmt.barra_nota(fmt.COR_DADO),
     "recomendada": st.column_config.TextColumn("Recomendada", width="small"),
     **{
         f"nota_{chave}": st.column_config.NumberColumn(
@@ -221,12 +221,14 @@ if simular:
                                                           help="Posição com os pesos simulados"),
         "variacao_posicao": st.column_config.NumberColumn("Variação", format="%+d", width="small",
                                                           help="Posições ganhas (+) ou perdidas (−)"),
-        "nota_simulada": st.column_config.ProgressColumn("Nota simulada", min_value=0, max_value=100,
-                                                         format="%.1f", color=fmt.COR_DESTAQUE),
+        "nota_simulada": st.column_config.NumberColumn("Nota simulada", help="Nota com os pesos simulados."),
+        "nota_simulada_barra": fmt.barra_nota(fmt.COR_DESTAQUE),
         **COLUNAS,
     }
 selecao = st.dataframe(
-    filtrado[list(COLUNAS)], column_config=COLUNAS, hide_index=True,
+    fmt.tabela_br(filtrado, list(COLUNAS), {"populacao": 0, "nota_final": 1, "nota_simulada": 1},
+                  {"nota_final_barra": "nota_final", "nota_simulada_barra": "nota_simulada"}),
+    column_config=COLUNAS, hide_index=True,
     on_select="rerun", selection_mode="single-row", key="tabela_ranking",
     alt="Tabela do ranking filtrado, com posições, população, nota final e notas por critério.",
 )
@@ -241,7 +243,7 @@ with st.container(horizontal=True, vertical_alignment="center"):
     else:
         st.caption("Clique numa linha para abrir a ficha do município.")
 
-    exportar = filtrado[list(COLUNAS)].rename(columns={"regiao_nome": "regiao"})
+    exportar = filtrado[[c for c in COLUNAS if not c.endswith("_barra")]].rename(columns={"regiao_nome": "regiao"})
     st.download_button(
         "Baixar CSV do recorte",
         data=exportar.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),

@@ -94,8 +94,8 @@ with col_tabela:
         },
         alt="Tabela dos critérios do ranking com o que medem, sentido, peso e fonte.",
     )
-    st.caption(f"Versão dos pesos: {criterios['versao_pesos'].iloc[0]} · soma dos pesos: "
-               f"{fmt.porcentagem(criterios['peso'].sum(), 0)}.")
+    st.caption(f"Versão dos pesos: {criterios['versao_pesos'].iloc[0]} (definidos nessa versão do PRD e mantidos "
+               f"sem alteração até a versão atual) · soma dos pesos: {fmt.porcentagem(criterios['peso'].sum(), 0)}.")
 with col_rosca:
     por_grupo = criterios.groupby("grupo", sort=False)["peso"].sum()
     rosca = go.Figure(go.Pie(
@@ -209,9 +209,10 @@ for coluna, (nome, descricao) in zip(colunas, DESCRICAO_CAMADA.items()):
         tabelas_camada = camadas.get(nome) or []
         if tabelas_camada:
             st.dataframe(
-                pd.DataFrame(tabelas_camada).rename(columns={"tabela": "Tabela", "linhas": "Linhas"}),
+                fmt.tabela_br(pd.DataFrame(tabelas_camada).rename(columns={"tabela": "Tabela", "linhas": "Linhas"}),
+                              ["Tabela", "Linhas"], {"Linhas": 0}),
                 hide_index=True,
-                column_config={"Linhas": st.column_config.NumberColumn(format="localized")},
+                column_config={"Linhas": st.column_config.NumberColumn()},
                 alt=f"Tabelas da camada {nome} e quantidade de linhas.",
             )
 if meta.get("gerado_em"):

@@ -17,7 +17,7 @@ prompts/
 ├── etapa-7-streamlit/
 ├── etapa-8-github-readme/
 ├── extra-revisao-spec/            (revisão independente do spec + persistência × transitório)
-└── extra-site-de-apoio/           (site estático; fica fora do repositório de entrega)
+└── extra-site-de-apoio/           (site estático de apoio; está em site/)
 ```
 
 Cada registro é um arquivo `NN-assunto-curto.md` dentro da pasta da etapa (ex.: `etapa-3-bronze/02-lotes-ibge.md`).
@@ -79,7 +79,7 @@ O que muda no próximo pedido (e, se for regra, o que entrou no agents.md).
 | 6 | [01-cenarios-a-e-b.md](etapa-6-n8n/01-cenarios-a-e-b.md) | Workflows do n8n: cenário A (dispara o Python) e cenário B (ingestão no n8n) |
 | 7 | [01-dashboard.md](etapa-7-streamlit/01-dashboard.md) | Dashboard Streamlit lendo a camada gold, com cópia de contingência |
 | 7 | [02-simulador-e-dolar.md](etapa-7-streamlit/02-simulador-e-dolar.md) | Simulador de região, simulador de pesos, dólar do mês parcial e semáforo de hoje |
-| extra | [01-site-estatico.md](extra-site-de-apoio/01-site-estatico.md) | Site de apoio estático (extra; fora do repositório de entrega) |
+| extra | [01-site-estatico.md](extra-site-de-apoio/01-site-estatico.md) | Site de apoio estático (extra; código em `site/`) |
 | extra | [01-revisao-do-spec-e-proposta.md](extra-revisao-spec/01-revisao-do-spec-e-proposta.md) | Revisão do spec por revisores de contexto limpo e proposta persistência × transitório |
 | extra | [02-implementacao-revisao-v015.md](extra-revisao-spec/02-implementacao-revisao-v015.md) | Implementação da revisão v0.15 (T1–T5) + persistência × transitório |
 | 8 | [01-profissionalizacao-github.md](etapa-8-github-readme/01-profissionalizacao-github.md) | Profissionalização do GitHub: licença, lint no CI, Makefile/run, badges e dicionário de dados |
