@@ -1,6 +1,9 @@
 # spec.md — Especificação Técnica do Radar de Expansão
 
-> **RASCUNHO v0.15 (05/12/2026)** — itens marcados com ⏳ dependem de decisão do squad.
+> **v1.0 (20/12/2026) — versão da entrega.**
+> v1.0: estrutura final do repositório (SQL das camadas em `src/transformacao/sql/`, cópia de contingência do dashboard em
+> `src/app/dados_snapshot/`, disparador do cenário A em `n8n/disparador/`); site de apoio, modelos de infraestrutura e o estudo de
+> bairros ficaram fora do repositório de entrega; pendências da seção 11 decididas (cenário A, limiares do semáforo, BCB desde 2015).
 > v0.15: job diário leve do BCB (seções 5.1, 7, 8.1 e 8.3); alerta de falha e sentinela de idade da gold (seções 3.3, 8.1, 8.2 e 9.1);
 > disparo assíncrono do cenário A e trava com heartbeat (seções 8.1 e 8.3); tolerância e carência no teste IPCA IBGE×BCB (seção 4);
 > lacuna de academias sem winsorização (seção 5.4); classificação persistente × transitório por sinal macro (seções 3.3, 5.1 e 5.5).
@@ -65,13 +68,12 @@ flowchart LR
     Fontes --> WF
     PY -->|"origem_carga = 'python'"| B
     WF -->|"origem_carga = 'n8n'"| B
-    B -->|"transformação única<br/>sql/silver"| SV
-    SV -->|sql/gold| G
+    B -->|"transformação única<br/>src/transformacao/sql/silver"| SV
+    SV -->|"src/transformacao/sql/gold"| G
     G --> API
     API --> APP["Streamlit Cloud<br/>src/app"]
-    G -.->|"snapshot JSON<br/>src/exportacao"| SNAP["site/dados/"]
-    SNAP -.->|fallback| APP
-    SNAP --> SITE["Site de apoio<br/>servidor autohospedado"]
+    G -.->|"cópia JSON<br/>src/app/exportar_snapshot.py"| SNAP["src/app/dados_snapshot/"]
+    SNAP -.->|contingência| APP
 ```
 
 **Princípios**
@@ -177,7 +179,7 @@ Convenções (detalhe em `agents.md`): `snake_case`, português sem acento, chav
 
 ### 3.1 Bronze — dado bruto
 
-DDL implementado em `sql/bronze/` (rodar como `etl_radar` com `python -m src.transformacao.criar_estrutura`; idempotente):
+DDL implementado em `src/transformacao/sql/bronze/` (rodar como `etl_radar` com `python -m src.transformacao.criar_estrutura`; idempotente):
 
 | Arquivo | Objeto | Para quê |
 |---|---|---|
@@ -243,7 +245,7 @@ Cada cenário filtra a própria `origem_carga` na view, para um não "esconder" 
 
 ### 3.2 Silver — modelo estrela
 
-DDL implementado em `sql/silver/` (rodar como `etl_radar` com `python -m src.transformacao.criar_estrutura`; idempotente):
+DDL implementado em `src/transformacao/sql/silver/` (rodar como `etl_radar` com `python -m src.transformacao.criar_estrutura`; idempotente):
 
 | Arquivo | Conteúdo |
 |---|---|
@@ -353,7 +355,7 @@ Indicadores em `dim_indicador`:
 
 ### 3.3 Gold — tabelas de consumo
 
-Implementada em `sql/gold/` (rodar como `etl_radar` com `python -m src.transformacao.criar_estrutura`; idempotente).
+Implementada em `src/transformacao/sql/gold/` (rodar como `etl_radar` com `python -m src.transformacao.criar_estrutura`; idempotente).
 Cada tabela responde a perguntas do `prd.md`, anotadas no comentário da tabela no banco.
 
 | Arquivo | Conteúdo |
@@ -374,7 +376,7 @@ Cada tabela responde a perguntas do `prd.md`, anotadas no comentário da tabela 
 | `gold.momento_atual` | P7 | 1 linha | `ref_juros`, `ref_cambio`, `ref_inflacao`, `janela_dias`, `selic_meta`/`_12m_antes`/`selic_var_12m_pp`, `dolar_ultimo`, `dolar_media_janela`/`_12m_antes`/`dolar_var_12m_pct`, `dolar_media_janela_anterior`/`dolar_var_janela_pct`, `alerta_cambio_curto_prazo`, `ipca_12m`/`ipca_12m_meses_antes`/`ipca_desacelerando`, sinais, `pontuacao`, `recomendacao`, `justificativa` (com as datas); e as mesmas 15 colunas de persistência por sinal do `contexto_macro` (v0.15, seção 5.5) |
 
 ```sql
--- Trecho do DDL (completo em sql/gold/01_tabelas.sql)
+-- Trecho do DDL (completo em src/transformacao/sql/gold/01_tabelas.sql)
 CREATE TABLE gold.ranking_expansao (
     municipio_id              integer       PRIMARY KEY,
     municipio_nome            text          NOT NULL,
@@ -423,7 +425,8 @@ CREATE POLICY leitura_web ON gold.ranking_expansao FOR SELECT TO web_leitor USIN
 ```
 
 A API REST expõe **somente** o schema `gold`; `bronze`, `silver` e `public` não aparecem nela.
-Script completo e idempotente (schemas, papéis, permissões e RLS em todas as tabelas da gold): `infra/sql/00_schemas_roles.sql`.
+Script completo e idempotente (schemas, papéis, permissões e RLS em todas as tabelas da gold): `src/transformacao/sql/00_schemas_roles.sql`
+(roda uma vez como administrador do banco, antes do `criar_estrutura`, e de novo depois dele para aplicar o RLS nas tabelas da gold).
 
 ---
 
@@ -443,7 +446,7 @@ Script completo e idempotente (schemas, papéis, permissões e RLS em todas as t
 10. **Rastreio:** toda linha leva `bronze_id`.
 
 **Implementação (um único caminho para os cenários A e B).** As regras acima estão na função `silver.atualizar(origem)`
-(`sql/silver/04_atualizar_silver.sql`). O cenário A a chama por `python -m src.transformacao.executar`; o cenário B chama
+(`src/transformacao/sql/silver/04_atualizar_silver.sql`). O cenário A a chama por `python -m src.transformacao.executar`; o cenário B chama
 o mesmo job ou faz `SELECT * FROM silver.atualizar()` pelo nó Postgres. A função:
 
 - materializa a resposta vigente de cada `(recurso, lote)` (`silver.bronze_vigente`);
@@ -563,7 +566,7 @@ arredondamentos diferem; exigir igualdade exata derrubava a transformação por 
 
 ### 5.5 Persistência × transitoriedade por sinal (v0.15)
 
-Implementa o design aprovado `docs/designs/especificacao_sinal_persistente_transitorio.md` (metáfora elefante ×
+Implementa o design aprovado pelo squad em 05/12/2026 (registro em `prompts/extra-revisao-spec/`; metáfora elefante ×
 peixe-dourado): classifica cada sinal macro como movimento **persistente** ou **transitório**, com escore auditável.
 **Camada descritiva** — semáforo (5.1), pesos e travas do ranking intactos; nenhum dado novo é ingerido.
 
@@ -608,8 +611,8 @@ peixe-dourado): classifica cada sinal macro como movimento **persistente** ou **
   do momento atual como `dados_insuficientes` (o job diário mantém o histórico fresco). A unicidade por sinal + data
   (regra 6 do design) é estrutural: PK `mes`/linha única. O limite de nulos por sinal (regra 5 do design) é coberto
   pelas regras de coerência acima — um percentual fixo reprovaria o início legítimo das séries.
-- **Exportação e contrato:** `exportar_site.py` usa `SELECT *` — as colunas novas fluem para JSON/Parquet sem mudança;
-  `src/quality/validar.py` valida as colunas novas **só quando presentes** (snapshots anteriores à v0.15 seguem válidos).
+- **Exportação e contrato:** `src/app/exportar_snapshot.py` usa `SELECT *` — as colunas novas fluem para JSON/Parquet sem mudança;
+  `src/transformacao/qualidade.py` valida as colunas novas **só quando presentes** (snapshots anteriores à v0.15 seguem válidos).
 - **Limitações (design §10):** a MML de 365 dias reage devagar (o escore pode levar semanas para cair); o escore
   descreve o passado, não é probabilidade nem previsão; limiares 5% e 80% vivem em parâmetros e podem ser ajustados.
 
@@ -661,12 +664,12 @@ registra `ignorada_trava` e termina sem chamar as APIs.
 
 O n8n roda **autohospedado via Docker** e agenda a atualização semanal no fuso **America/Sao_Paulo**.
 A diferença entre os cenários é **quem chama as APIs e grava na bronze**. Os dois são construídos na trilha de desenvolvimento e
-comparados; o squad escolhe um para a entrega (⏳).
+comparados; **o squad escolheu o cenário A como rotina oficial da entrega** (o B fica pronto, inativo, para demonstração — seção 8.5).
 
 **O que é comum aos dois**
 - Mesmo contrato da bronze: `bronze.api_resposta` + `bronze.execucao`, com `origem_carga = 'python'` ou `'n8n'` (seção 3.1).
 - Mesmas regras de lote, limite do IBGE, janelas do BCB, retry e carga incremental (seções 6 e 7).
-- **Transformação num único caminho de código:** as regras da silver e da gold ficam em SQL versionado (`sql/silver/`, `sql/gold/`)
+- **Transformação num único caminho de código:** as regras da silver e da gold ficam em SQL versionado (`src/transformacao/sql/silver/`, `src/transformacao/sql/gold/`)
   e são executadas sempre pelo mesmo programa, `src/transformacao/executar.py`. Nos dois cenários o n8n o aciona pelo job
   `transformar` do container de ETL (seção 8.1). Não existe uma segunda versão das regras dentro do n8n.
 - **Trava contra execução simultânea** (seção 8.3) e agendas em horários diferentes.
@@ -675,7 +678,7 @@ comparados; o squad escolhe um para a entrega (⏳).
 
 Um container de ETL (imagem Python fixa, com o `requirements.txt` instalado e o código deste repositório montado só para leitura)
 fica na mesma rede Docker interna do n8n e do banco. Ele **não publica porta** nem fica exposto fora do servidor.
-Um disparador HTTP interno (`infra/radar-etl/disparador.py`) executa apenas **jobs fixos** — nenhum comando livre vem da requisição:
+Um disparador HTTP interno (`n8n/disparador/disparador.py`, com `Dockerfile` e `compose.yml` na mesma pasta) executa apenas **jobs fixos** — nenhum comando livre vem da requisição:
 
 | Chamada | Executa |
 |---|---|
@@ -842,12 +845,12 @@ calculados pelo Postgres (diferenças de serialização entre Python e n8n não 
 
 Workflows exportados (sempre **sem credenciais**) e passo a passo de importação em [`n8n/README.md`](n8n/README.md).
 
-## 9. Dashboard (Streamlit) e site de apoio
+## 9. Dashboard (Streamlit)
 
 ### 9.1 Dashboard
 
 Implementado em `src/app/` e publicado no Streamlit Cloud em **https://radar-expansao.streamlit.app** (repositório `JJ-Junior/radar-expansao`,
-branch `junior`, arquivo `src/app/app.py`), lendo a gold ao vivo pela API REST. O app **só lê e apresenta**: ranking, notas, lista recomendada e semáforo vêm prontos da gold.
+arquivo `src/app/app.py`), lendo a gold ao vivo pela API REST. O app **só lê e apresenta**: ranking, notas, lista recomendada e semáforo vêm prontos da gold.
 
 | Arquivo | Conteúdo |
 |---|---|
@@ -870,10 +873,10 @@ branch `junior`, arquivo `src/app/app.py`), lendo a gold ao vivo pela API REST. 
     Streamlit e nunca chegam ao navegador do visitante. Valor com marcador `<...>` conta como ausente.
   - Paginação de 1000 em 1000 linhas (limite da API; `indicadores_municipio` tem 5.571), timeout de 10 s e 2 tentativas por chamada.
   - Cache com `st.cache_data(ttl=600)`: a gold é lida no máximo a cada 10 minutos; trocar de página não chama a API.
-- **Fallback: snapshot da gold no repositório.** Se faltar segredo ou qualquer tabela falhar (timeout, erro HTTP, resposta vazia),
-  o app lê **todas** as tabelas dos JSON da gold em `site/dados/` (os mesmos do site, formato colunar `{colunas, linhas}`,
-  contrato em `site/dados/README.md`) e mostra no topo de toda página o aviso **"Dados de <data>"** (campo `gerado_em` de
-  `site/dados/meta.json`) com o motivo. A mensagem nunca exibe o endereço da API.
+- **Fallback: cópia de contingência da gold no repositório.** Se faltar segredo ou qualquer tabela falhar (timeout, erro HTTP,
+  resposta vazia), o app lê **todas** as tabelas dos JSON da gold em `src/app/dados_snapshot/` (formato colunar `{colunas, linhas}`,
+  contrato em `src/app/dados_snapshot/README.md`, gerados por `python -m src.app.exportar_snapshot`) e mostra no topo de toda
+  página o aviso **"Dados de <data>"** (campo `gerado_em` de `src/app/dados_snapshot/meta.json`) com o motivo. A mensagem nunca exibe o endereço da API.
 - **Sentinela de idade (v0.15):** nos **dois** caminhos (API viva e cópia), o app compara a data de cálculo da gold
   (`calculado_em` mais recente do ranking; na cópia, `gerado_em` do `meta.json`) com `idade_maxima_gold_dias` de
   `gold.parametro_ranking` (hoje 3 dias). Passou do limite → faixa de alerta em todas as páginas: o job diário pode estar
@@ -885,8 +888,8 @@ branch `junior`, arquivo `src/app/app.py`), lendo a gold ao vivo pela API REST. 
   dado usado (`ref_juros`, `ref_cambio`, `ref_inflacao`); na linha do tempo, a data vai no texto de cada célula e o mês em
   andamento aparece como parcial. O cartão da Selic do mês corrente traz `selic_ultima_data`. Colunas novas ausentes na cópia
   antiga são só omitidas da tela.
-- **Mapa:** pontos nas coordenadas da gold (`latitude`/`longitude` de `gold.ranking_expansao`; na cópia antiga, `site/dados/territorio.json`)
-  sobre as divisas das UFs desenhadas a partir da malha do IBGE (`site/dados/malha/ufs.topo.json`), sem servidor de mapas externo.
+- **Mapa:** pontos nas coordenadas da gold (`latitude`/`longitude` de `gold.ranking_expansao`; na cópia antiga, `src/app/dados_snapshot/territorio.json`)
+  sobre as divisas das UFs desenhadas a partir da malha do IBGE (`src/app/dados_snapshot/malha/ufs.topo.json`), sem servidor de mapas externo.
 - **Tema** em `.streamlit/config.toml`: fundo escuro, verde-limão (`#c4f03b`) só como cor de marca (botões, links, item ativo,
   selo "Recomendada"), escala azul como cor de dado nos gráficos e tabelas, laranja para destacar as recomendadas no mapa e
   verde/amarelo/vermelho só para o semáforo.
@@ -894,7 +897,7 @@ branch `junior`, arquivo `src/app/app.py`), lendo a gold ao vivo pela API REST. 
 
 ### 9.2 Segurança do acesso público
 
-Só duas coisas têm endereço público: o **site de apoio** (estático, sem credencial nenhuma) e a **API REST de leitura da gold**.
+Além do app no Streamlit Cloud, só uma coisa tem endereço público: a **API REST de leitura da gold**.
 Não há proxy de acesso na frente da API; a proteção fica em camadas no próprio Supabase:
 
 | Camada | Como |
@@ -905,26 +908,17 @@ Não há proxy de acesso na frente da API; a proteção fica em camadas no próp
 | Schemas | a API expõe só `gold`; pedir `bronze` ou `silver` devolve erro |
 | RLS | ligado em todas as tabelas da gold, com política só de leitura para `web_leitor` |
 | Escrita | `POST`/`PATCH`/`DELETE` com o token de leitura → 403 |
-| Abuso | RPC de bairros serializa a quota por advisory lock; o disparador ETL limita POST por IP e devolve 429 |
-| Frontend | snapshots validam schema e idade; dados textuais passam por escape antes de HTML; CDNs usam SRI |
+| Abuso | o disparador do cenário A não publica porta, exige token e limita POST por IP (429) |
+| Cópia de contingência | validada por contrato (schema, nulos, unicidade, intervalos) no CI e na exportação; o app avisa a idade dos dados |
 | Segredos | `apikey` e token ficam em `st.secrets` no servidor do Streamlit; nunca chegam ao navegador do visitante |
 
 **Studio e n8n não têm endereço público**: a administração é feita só por túnel SSH. O endereço da API fica apenas no `.env` e
 nos *Secrets* do Streamlit, nunca no repositório.
 
-### 9.3 Site de apoio
-
-- **Stack:** HTML, CSS e JavaScript estáticos (ES modules), **sem etapa de build**; bibliotecas de mapa e gráficos por CDN
-  com versão fixa; malha municipal do IBGE.
-- **Publicação:** servido pelo servidor autohospedado em https://radar-expansao.lovelearning.com.br, que atualiza os arquivos a partir da
-  branch `junior` do repositório a cada 10 minutos. É o único endereço do site.
-- **Dados:** JSON exportados da gold por `src/exportacao/exportar_site.py`, um arquivo por tabela, com os mesmos nomes de colunas.
-- Para abrir localmente: `python -m http.server 8000 --directory site`.
-
-### 9.4 Simulador de região (P9)
+### 9.3 Simulador de região (P9)
 
 - **Entrada do usuário:** uma cidade de referência e um raio em km.
-- **Cálculo da distância no app e no site**, a partir das coordenadas da gold (`latitude`, `longitude`), pela fórmula de
+- **Cálculo da distância no app**, a partir das coordenadas da gold (`latitude`, `longitude`), pela fórmula de
   **haversine** (raio da Terra = 6.371 km):
   `d = 2 · 6371 · asin( √( sen²(Δφ/2) + cos φ₁ · cos φ₂ · sen²(Δλ/2) ) )`, com φ = latitude e λ = longitude em radianos.
   A gold **não** guarda pares de distância (seriam ~15,5 milhões de pares para 5.571 municípios).
@@ -937,12 +931,12 @@ nos *Secrets* do Streamlit, nunca no repositório.
 
 | Camada | Ferramenta |
 |---|---|
-| Linguagem | Python 3.11+ localmente; Python 3.12 (versão fixa) no container de ETL — `requests`, `pandas`, `SQLAlchemy`, `psycopg2-binary`, `python-dotenv` |
-| Banco | Supabase (Postgres + API REST + Studio) **autohospedado via Docker**, com schemas `bronze`, `silver`, `gold` |
+| Linguagem | Python 3.12 (versão fixa, local, CI e container de ETL) — `requests`, `pandas`, `SQLAlchemy`, `psycopg2-binary`, `python-dotenv` |
+| Banco | Supabase (Postgres + API REST + Studio) com schemas `bronze`, `silver`, `gold` — no projeto, autohospedado via Docker; o mesmo SQL roda no Supabase gerenciado |
 | Automação | n8n **autohospedado via Docker** |
 | Ingestão | Cenário A: container de ETL em Python · Cenário B: nós do n8n |
 | Dashboard | Streamlit + Plotly, publicado no Streamlit Cloud, lendo a gold pela API REST |
-| Site de apoio | HTML/CSS/JS estático, servido pelo servidor autohospedado |
+| Qualidade | pytest + ruff + contrato da gold no GitHub Actions (`.github/workflows/quality-security.yml`) |
 | Versionamento | Git + GitHub (repositório público) |
 
 **Conexões**
@@ -964,17 +958,16 @@ Variáveis (modelo em `.env.example` e `.streamlit/secrets.toml.example`):
 | `SUPABASE_ANON_KEY` | chave anônima do Supabase (exigida pelo gateway; sozinha não lê nada) |
 | `SUPABASE_CHAVE_LEITURA` | token do papel `web_leitor` (somente leitura na gold) |
 
-Endereços, nomes e detalhes do servidor **não** entram no repositório — a única exceção é o endereço público do site
-(https://radar-expansao.lovelearning.com.br).
+Endereços, nomes e detalhes do servidor **não** entram no repositório.
 
-**Instalação e operação da infraestrutura:** guia em [`docs/instalacao.md`](docs/instalacao.md) e modelos em `infra/`
-(override do Supabase em perfil enxuto, compose do n8n, `infra/sql/00_schemas_roles.sql` com schemas, papéis e RLS, e
-`infra/backup/backup.sh` com dump diário das três camadas e retenção de 14 dias).
+**Infraestrutura:** qualquer Postgres do Supabase (gerenciado ou autohospedado) serve. O SQL inicial de schemas, papéis e RLS
+está em `src/transformacao/sql/00_schemas_roles.sql`; o n8n sobe com `n8n/compose.yml` e o disparador do cenário A com
+`n8n/disparador/compose.yml` (modelos `.env.example` só com marcadores).
 
-Roteiro previsto (nomes dos scripts podem mudar; este arquivo será atualizado junto):
+Roteiro (o mesmo do `README.md`, seção "Como rodar"):
 
 ```powershell
-# 0. Infraestrutura no ar (docs/instalacao.md) e túnel SSH aberto: banco em localhost:5432
+# 0. Banco Supabase acessível (no projeto: túnel SSH até o servidor, banco em localhost:5432)
 
 # 1. Ambiente local
 git clone https://github.com/JJ-Junior/radar-expansao.git
@@ -985,7 +978,9 @@ pip install -r requirements.txt
 Copy-Item .env.example .env                                      # bloco do banco
 Copy-Item .streamlit\secrets.toml.example .streamlit\secrets.toml  # bloco do app
 
-# 2. Criar schemas, tabelas e papéis (ou colar os arquivos no SQL Editor do Supabase Studio)
+# 2. Schemas e papéis (uma vez, como administrador; ou colar no SQL Editor do Studio)
+#    psql ... -v senha_etl='<senha>' -f src/transformacao/sql/00_schemas_roles.sql
+#    Tabelas, views e funções das três camadas (como etl_radar):
 python -m src.transformacao.criar_estrutura
 
 # 3. Carga inicial na bronze (em lotes) — cenário A; no cenário B, rodar o workflow do n8n com gatilho manual
@@ -996,34 +991,24 @@ python -m src.transformacao.executar
 
 # 5. Dashboard
 streamlit run src/app/app.py
+
+# Tudo de uma vez (estrutura → ingestão → silver/gold → cópia de contingência), com relatório em output/:
+python -m src.pipeline --modo incremental
 ```
 
-## 11. Pendências deste rascunho
+## 11. Decisões fechadas
 
 - ✅ Supabase e n8n autohospedados via Docker (seções 1 e 10).
 - ✅ Conexões e variáveis de ambiente (seção 10) e leitura da gold pela API REST com fallback (seção 9.1).
 - ✅ Disparo do Python pelo n8n: container de ETL com jobs fixos por HTTP interno (seção 8.1).
 - ✅ Stack, hospedagem e segurança do acesso público (seções 9.2 e 9.3).
-- ⏳ Cenário de ingestão da entrega: A (Python) ou B (n8n), após a comparação (seção 8.5).
-- ⏳ Limiares do semáforo macro (seção 5.1).
-- ⏳ Data de início do histórico do BCB (proposta: 01/01/2015).
+- ✅ Cenário de ingestão da entrega: **A** (n8n agenda, Python ingere); B pronto e inativo, para demonstração (seção 8.5).
+- ✅ Limiares do semáforo macro: valores da seção 5.1, guardados em `gold.parametro_ranking` (ajustáveis sem mudar código).
+- ✅ Início do histórico do BCB: 01/01/2015 (`DATA_INICIO` em `src/ingestao/bcb_sgs.py`).
 
-## 12. Bairros sob demanda (experimental, só na branch `bairros`)
+## 12. Extensão experimental: bairros sob demanda (fora do escopo da entrega)
 
-Estudo exploratório que desce o ranking da cidade ao bairro. Fica **fora** das camadas bronze/silver/gold oficiais e pode
-ser removido inteiro (`DROP SCHEMA bairros CASCADE`, as views `gold.bairro_*` e a função `gold.pedir_bairros`).
-
-| Peça | Onde | O que faz |
-|---|---|---|
-| Base nacional de academias | `src/bairros/base_cnpj.py` → `bairros.academia` | Mensal: CNPJ da Receita (10 zips de Estabelecimentos, ~5,5 GB em fluxo), só ativas com CNAE 93.13-1 (principal ou secundária) ou 85.91-1, endereço fiscal e código IBGE. Sem nome, telefone, e-mail ou sócios |
-| Pipeline por município | `python -m src.bairros.processar --municipio <código>` | Baixa do IBGE os setores 2022 (WFS), o CNEFE do município e os agregados por setor (população, 20 a 59 anos, renda do responsável); geocodifica as academias pelo CNEFE; calcula 2 escalas (bairros do IBGE e "bairros populares" = localidade do CNEFE, com rateio da população por endereço residencial) e grava `bairros.ranking`, `bairros.setor`, `bairros.academia_ponto` e `bairros.resumo` numa transação |
-| Fila | `bairros.pedido` + `gold.pedir_bairros(cod)` | A API (papel `web_leitor`) só lê as views `gold.bairro_*` e chama a função, que valida o código, não duplica pedido, limita a 20 pendentes e 30 pedidos por hora; o container `radar-bairros` atende um pedido por vez |
-| DDL | `sql/bairros/01_estrutura.sql`, `02_gold_api.sql` | Idempotente, roda como `etl_radar` |
-| Testes | `python -m src.bairros.testes [--bauru]` | Regras (pesos, percentis, número "quadra-casa") e Bauru de ponta a ponta: 379.146 hab. e top 3 conhecidos |
-
-Ranking de bairros (mesma lógica de percentis do ranking de cidades; só unidades com 5 mil hab. ou mais na escala do IBGE e 2 mil ou mais nos bairros populares, que são loteamentos menores — com 5 mil, Bauru ficava com 7 bairros populares no ranking, com 2 mil fica com 54, que cobrem 54 % da população): público de 20 a
-59 anos 30 % · renda média do responsável 25 % · academias (93.13-1 principal) por 10 mil hab. num raio de 1,5 km, menor é
-melhor, 30 % · massa de renda por km² 15 %. Sem a base de academias, o ranking sai marcado `concorrencia = 'pendente'`,
-com os outros pesos reescalonados para somar 100 %.
-
-Escala mostrada por padrão (`bairros.resumo.escala_padrao`, exposta em `gold.bairro_resumo`): a escala oficial do IBGE só é o padrão quando é de bairros de verdade. Ela cai para os bairros populares, com uma frase em `aviso_escala` para a tela, quando: (a) metade ou mais dos nomes começa por bacia, região, zona ou similar (Bauru cadastrou no Censo 2022 12 bacias hidrográficas como "bairros", com 16 mil a 72 mil hab.); (b) há menos unidades do IBGE que 10 % das localidades do CNEFE; (c) o município não tem bairro e a escala usa distritos ou subdistritos (São Paulo); (d) não há escala oficial (Santana de Parnaíba). `escala_ibge_tipo` = `bairro`, `regiao`, `distrito`, `subdistrito` ou nulo. Parâmetros no CONFIG de `src/bairros/indicadores.py`.
+O squad testou descer o ranking da cidade ao bairro (setores do Censo 2022, endereços do CNEFE e academias ativas do CNPJ, sem
+dado pessoal). O cálculo fica **fora** das camadas bronze/silver/gold oficiais e **fora deste repositório de entrega**: o
+dashboard tem a página **Bairros**, que só lê as views `gold.bairro_*` e chama `gold.pedir_bairros` pela API; quando esses
+objetos não existem no banco ou faltam os segredos, a página mostra um aviso e o resto do app segue igual.
