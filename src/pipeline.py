@@ -15,7 +15,7 @@
 # OBJETIVO: executar estrutura, ingestao, transformacao e exportacao em uma
 #           unica chamada, registrando o resultado de cada etapa em JSON.
 # ENTRADA:  .env, banco Postgres e APIs publicas configuradas no projeto
-# SAIDA:    output/execucao.json, snapshots do site e Parquet particionado
+# SAIDA:    output/execucao.json, copia de contingencia do dashboard e Parquet
 #
 # =============================================================================
 # NOVIDADES DESTA ETAPA (vs o que voce ja aprendeu no curso)
@@ -32,7 +32,7 @@
 #                                  output/execucao.json para auditoria.
 #
 # INSTALACAO: pip install -r requirements.txt
-# COMO RODAR: python -m src.pipeline.run --modo incremental
+# COMO RODAR: python -m src.pipeline --modo incremental
 #
 # =============================================================================
 
@@ -54,7 +54,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 
-RAIZ = Path(__file__).resolve().parents[2]
+RAIZ = Path(__file__).resolve().parents[1]
 
 
 def _agora() -> str:
@@ -132,7 +132,7 @@ def main() -> int:
         if argumentos.sem_testes_sql:
             argumentos_transformacao.append("--sem-testes")
         executar_etapa("transformacao", _comando("src.transformacao.executar", argumentos_transformacao), relatorio, destino)
-        executar_etapa("exportacao_e_qualidade", _comando("src.exportacao.exportar_site"), relatorio, destino)
+        executar_etapa("exportacao_e_qualidade", _comando("src.app.exportar_snapshot"), relatorio, destino)
     except (OSError, RuntimeError) as erro:
         relatorio["status"] = "reprovado"
         relatorio["erro"] = str(erro)

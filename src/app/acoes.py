@@ -31,7 +31,7 @@
 #                              ponto ou poligono roda a pagina de novo e devolve
 #                              o "customdata" do que foi clicado
 #   2. st.query_params      -> le e escreve o ?municipio= do endereco, para o
-#                              site poder abrir o dashboard ja numa cidade
+#                              um link poder abrir o dashboard ja numa cidade
 #
 # INSTALACAO: pip install -r requirements.txt
 # COMO RODAR: nao roda sozinho; e importado pelas paginas do dashboard

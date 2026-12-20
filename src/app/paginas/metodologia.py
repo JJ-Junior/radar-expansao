@@ -16,7 +16,7 @@
 #           sentido, fontes, regras de calculo e da lista recomendada, regras do
 #           semaforo e o caminho do dado (bronze -> silver -> gold).
 # ENTRADA:  gold.ranking_criterio, gold.parametro_ranking e a contagem de linhas
-#           da ultima exportacao (site/dados/meta.json)
+#           da ultima exportacao (src/app/dados_snapshot/meta.json)
 # SAIDA:    pagina web; nao grava nada
 #
 # =============================================================================
@@ -109,7 +109,7 @@ with col_rosca:
     st.plotly_chart(rosca, config={"displayModeBar": False},
                     alt="Rosca com o peso de cada um dos seis critérios.")
 
-# --- O que compoe a nota (mesmo texto do site de apoio) -----------------------------
+# --- O que compoe a nota (texto curto de cada criterio) -----------------------------
 st.subheader("O que compõe a nota")
 linhas_nota = fmt.composicao_nota(dados.ler_meta_snapshot().get("periodos"))
 for par in range(0, len(linhas_nota), 2):  # cartoes de dois em dois: o texto aparece inteiro

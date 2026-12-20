@@ -14,9 +14,9 @@
 #
 # OBJETIVO: unico lugar do app que busca dados. Le as 6 tabelas da camada gold
 #           pela API REST do Supabase (somente leitura); se a API falhar ou
-#           faltar segredo, usa a copia de contingencia em site/dados/*.json.
+#           faltar segredo, usa a copia de contingencia em src/app/dados_snapshot/*.json.
 # ENTRADA:  API REST do Supabase, schema gold (headers apikey + Authorization +
-#           Accept-Profile) ou os JSON exportados da gold em site/dados/
+#           Accept-Profile) ou os JSON exportados da gold em src/app/dados_snapshot/
 # SAIDA:    DataFrames em memoria (cache de 10 minutos); nao grava nada
 #
 # =============================================================================
@@ -85,7 +85,7 @@ from dotenv import load_dotenv
 import formato as fmt
 
 RAIZ = Path(__file__).resolve().parents[2]
-PASTA_SNAPSHOT = RAIZ / "site" / "dados"
+PASTA_SNAPSHOT = Path(__file__).resolve().parent / "dados_snapshot"
 _RATE_LOCK = threading.Lock()
 _ULTIMA_REQUISICAO = 0.0
 
@@ -183,7 +183,7 @@ def buscar_tabela_api(tabela: str, ordem: str, url: str, cabecalhos: Mapping[str
 
 
 def ler_json_colunar(caminho: Path) -> pd.DataFrame:
-    """Le e valida um JSON no formato {colunas, linhas} do site de apoio."""
+    """Le e valida um JSON no formato {colunas, linhas} da copia de contingencia."""
     conteudo = json.loads(caminho.read_text(encoding="utf-8"))
     colunas = conteudo.get("colunas")
     linhas = conteudo.get("linhas")
@@ -201,7 +201,7 @@ def ler_json_colunar(caminho: Path) -> pd.DataFrame:
 
 
 def ler_meta_snapshot() -> dict:
-    """Le site/dados/meta.json (data da exportacao e contagem das camadas)."""
+    """Le src/app/dados_snapshot/meta.json (data da exportacao e contagem das camadas)."""
     caminho = PASTA_SNAPSHOT / "meta.json"
     return json.loads(caminho.read_text(encoding="utf-8")) if caminho.exists() else {}
 
@@ -359,7 +359,7 @@ def _orientar(anel: list, horario: bool) -> list:
 def malha_municipios_uf(uf: int) -> dict | None:
     """Contorno dos municipios de uma UF: {municipio_id: geometria GeoJSON}.
 
-    Le site/dados/malha/municipios/<uf>.topo.json (TopoJSON do IBGE). Devolve None
+    Le src/app/dados_snapshot/malha/municipios/<uf>.topo.json (TopoJSON do IBGE). Devolve None
     se o arquivo nao existir: o simulador volta a desenhar pontos.
     """
     caminho = PASTA_SNAPSHOT / "malha" / "municipios" / f"{uf}.topo.json"
@@ -450,7 +450,7 @@ def semaforo_atual() -> dict:
 
 def ultimos_fechamentos() -> dict:
     """Ultimo fechamento diario do dolar: colunas dolar_ultimo/_data da gold ou, na copia
-    antiga, o valor gravado na exportacao (site/dados/meta.json)."""
+    antiga, o valor gravado na exportacao (src/app/dados_snapshot/meta.json)."""
     macro = tabela("contexto_macro")
     if {"dolar_ultimo", "dolar_ultimo_data"} <= set(macro.columns):  # gold v0.13 em diante
         com_dado = macro.dropna(subset=["dolar_ultimo", "dolar_ultimo_data"])

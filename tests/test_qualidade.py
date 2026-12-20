@@ -14,26 +14,26 @@
 #
 # OBJETIVO: garantir que o contrato de dados detecta nulos, duplicidades e
 #           valores fora do intervalo antes da publicacao.
-# ENTRADA:  DataFrames pequenos e snapshots versionados em site/dados/
+# ENTRADA:  DataFrames pequenos e copia versionada em src/app/dados_snapshot/
 # SAIDA:    falha do pytest quando uma regra de qualidade deixa de funcionar
 #
 # NOVIDADES DESTA ETAPA:
 #   1. testes de contrato -> exercitam as mesmas regras usadas antes da publicacao.
 #
-# INSTALACAO: pip install -r requirements-dev.txt
+# INSTALACAO: pip install -r requirements.txt pytest
 # COMO RODAR: python -m pytest -q tests/test_qualidade.py
 #
 # =============================================================================
 
 # ============================== CONFIG ==============================
-# Os contratos exercitados ficam em src/quality/validar.py.
+# Os contratos exercitados ficam em src/transformacao/qualidade.py.
 # ====================================================================
 
 from pathlib import Path
 
 import pandas as pd
 
-from src.quality.validar import validar_intervalos, validar_null_ratio, validar_unicidade, validar_pasta_snapshot
+from src.transformacao.qualidade import validar_intervalos, validar_null_ratio, validar_unicidade, validar_pasta_snapshot
 
 
 def test_detecta_null_ratio_acima_do_limite() -> None:
@@ -59,5 +59,5 @@ def test_detecta_valor_fora_do_intervalo() -> None:
 
 def test_snapshots_versionados_atendem_ao_contrato() -> None:
     """Confere o contrato dos snapshots gold mantidos pelo projeto."""
-    relatorio = validar_pasta_snapshot(Path("site/dados"))
+    relatorio = validar_pasta_snapshot(Path("src/app/dados_snapshot"))
     assert relatorio["status"] == "aprovado", relatorio

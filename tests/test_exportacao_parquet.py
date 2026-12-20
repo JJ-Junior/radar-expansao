@@ -20,7 +20,7 @@
 # NOVIDADES DESTA ETAPA:
 #   1. compressao e particao -> o teste le os metadados do arquivo Parquet.
 #
-# INSTALACAO: pip install -r requirements-dev.txt
+# INSTALACAO: pip install -r requirements.txt pytest
 # COMO RODAR: python -m pytest -q tests/test_exportacao_parquet.py
 # =============================================================================
 
@@ -33,7 +33,7 @@ from pathlib import Path
 import pandas as pd
 import pyarrow.parquet as parquet
 
-import src.exportacao.exportar_site as exportador
+import src.app.exportar_snapshot as exportador
 
 
 def test_exporta_parquet_snappy_particionado(tmp_path: Path, monkeypatch) -> None:
