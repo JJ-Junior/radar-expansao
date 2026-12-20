@@ -1,7 +1,7 @@
 # Etapa 1 · Validação do código CNAE das academias na API do IBGE
 
 - **Data:** 26/11/2026
-- **Responsável:** _(a preencher)_
+- **Responsável:** José Martins
 - **Arquivos afetados:** `spec.md` (seção 2.3), `prd.md` (critério "espaço competitivo")
 
 ## Objetivo

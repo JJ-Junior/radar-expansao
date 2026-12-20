@@ -1,7 +1,7 @@
 # Etapa 1 · Infraestrutura autohospedada e cenários de ingestão
 
 - **Data:** 26/11/2026
-- **Responsável:** _(a preencher)_
+- **Responsável:** José Martins
 - **Arquivos afetados:** `spec.md` (seções 1, 3.1, 3.4, 6, 8, 9, 10 e 11), `.env.example`, `.streamlit/secrets.toml.example`, `README.md`
 
 ## Objetivo

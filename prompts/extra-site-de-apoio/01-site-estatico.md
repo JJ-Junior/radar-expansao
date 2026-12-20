@@ -1,7 +1,7 @@
 # Extra · Site de apoio (documentação + vitrine de dados)
 
 - **Data:** 26/11/2026
-- **Responsável:** _(a preencher)_
+- **Responsável:** José Martins
 - **Arquivos afetados:** `site/`, `src/exportacao/`, `.github/workflows/site.yml`, `spec.md` (seção 9.2)
 
 ## Objetivo

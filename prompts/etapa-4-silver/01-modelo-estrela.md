@@ -1,7 +1,7 @@
 # Etapa 4 · Camada silver (modelo estrela)
 
 - **Data:** 26/11/2026
-- **Responsável:** _(a preencher)_
+- **Responsável:** José Martins
 - **Arquivos afetados:** `sql/silver/`, `src/transformacao/executar.py`, `spec.md` (seções 3.2 e 4), `README.md`
 
 ## Objetivo

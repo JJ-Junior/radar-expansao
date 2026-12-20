@@ -1,19 +1,19 @@
 # Extra · Implementação da revisão do spec (v0.15) + persistência × transitório
 
 - **Data:** 05/12/2026
-- **Responsável:** squad (revisão pendente)
-- **Arquivos afetados:** `prd.md` (v0.8), `spec.md` (v0.15), `README.md`, `sql/bronze/03_trava_carga.sql`,
-  `sql/silver/05_testes_qualidade.sql`, `sql/gold/01_tabelas.sql`, `02_atualizar_gold.sql`, `03_testes_qualidade.sql`,
-  `04_permissoes.sql`, `src/transformacao/executar.py`, `src/app/dados.py`, `src/app/app.py`, `src/quality/validar.py`,
-  `infra/radar-etl/disparador.py`, `n8n/*.json` (6 workflows), `n8n/README.md`, este registro.
+- **Responsável:** Marco Pereira (revisão do squad)
+- **Arquivos afetados:** `prd.md` (v0.8), `spec.md` (v0.15), `README.md`, `src/transformacao/sql/bronze/03_trava_carga.sql`,
+  `.../silver/05_testes_qualidade.sql`, `.../gold/01_tabelas.sql`, `02_atualizar_gold.sql`, `03_testes_qualidade.sql`,
+  `04_permissoes.sql`, `src/transformacao/executar.py`, `src/app/dados.py`, `src/app/app.py`, `src/transformacao/qualidade.py`,
+  `n8n/disparador/disparador.py`, `n8n/*.json` (6 workflows), `n8n/README.md`, este registro.
 
 ## Objetivo
-Implementar em sequência as cinco tarefas da revisão consolidada (`docs/designs/revisao-spec-egm/consolidated_review_report.md`)
-e a extensão aprovada do design `docs/designs/especificacao_sinal_persistente_transitorio.md`, atualizando `prd.md` e
+Implementar em sequência as cinco tarefas da revisão consolidada do spec e a extensão aprovada de persistência ×
+transitoriedade (registro anterior, [`01-revisao-do-spec-e-proposta.md`](01-revisao-do-spec-e-proposta.md)), atualizando `prd.md` e
 `spec.md` junto de cada mudança de regra.
 
 ## Contexto fornecido
-`prd.md` v0.7, `spec.md` v0.14, `agents.md`, os relatórios da revisão EGM e o design de persistência × transitoriedade
+`prd.md` v0.7, `spec.md` v0.14, `agents.md`, os relatórios da revisão do spec e o design de persistência × transitoriedade
 (a implementação foi pedida pelo usuário = aprovação da proposta).
 
 ## Entrada (prompt)
@@ -38,9 +38,9 @@ testes de qualidade novos, e verificação local observável (sem acesso ao banc
 - **T5:** lacuna com densidade atual bruta (winsorização P5–P95 fica só na nota de espaço competitivo); teste 26
   confere a fórmula exata a partir das colunas publicadas.
 - **Extensão:** `gold.direcao_var()` + `gold.persistencia()`, 15 colunas por tabela (`contexto_macro`/`momento_atual`),
-  7 parâmetros `persistencia_*`, testes 27 a 31, validação condicional no `validar.py` (snapshots antigos seguem válidos).
-- **Defeito pré-existente corrigido:** `ALTER TABLE` antes do `CREATE TABLE IF NOT EXISTS` em `sql/gold/01_tabelas.sql`
-  (quebraria banco novo); busca por gêmeos no restante de `sql/` não achou outro caso.
+  7 parâmetros `persistencia_*`, testes 27 a 31, validação condicional no `qualidade.py` (snapshots antigos seguem válidos).
+- **Defeito pré-existente corrigido:** `ALTER TABLE` antes do `CREATE TABLE IF NOT EXISTS` em `gold/01_tabelas.sql`
+  (quebraria banco novo); busca por gêmeos no restante do SQL não achou outro caso.
 
 ## O que foi ajustado
 Desvios do design, documentados no spec §5.5: (a) "dados_insuficientes sse cobertura < 80%" virou implicação — falta
