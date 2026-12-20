@@ -12,7 +12,7 @@
 # RADAR DE EXPANSAO - ETAPA 7: DASHBOARD (CAMADA DE DADOS)
 # =============================================================================
 #
-# OBJETIVO: unico lugar do app que busca dados. Le as 6 tabelas da camada gold
+# OBJETIVO: unico lugar do app que busca dados. Le as 7 tabelas da camada gold
 #           pela API REST do Supabase (somente leitura); se a API falhar ou
 #           faltar segredo, usa a copia de contingencia em site/dados/*.json.
 # ENTRADA:  API REST do Supabase, schema gold (headers apikey + Authorization +
@@ -175,7 +175,7 @@ def preparar(tabelas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
 
 @st.cache_data(ttl=VALIDADE_CACHE_SEGUNDOS, show_spinner="Lendo a camada gold...")
 def carregar_gold() -> dict:
-    """Devolve as 6 tabelas da gold + de onde vieram (API ou copia de contingencia)."""
+    """Devolve as 7 tabelas da gold + de onde vieram (API ou copia de contingencia)."""
     segredos = {nome: ler_segredo(nome) for nome in SEGREDOS}
     motivo = ""
     if all(segredos.values()):

@@ -312,21 +312,23 @@ if not tabela.empty:
         "municipio_nome": st.column_config.TextColumn("Município", pinned=True),
         "uf_sigla": st.column_config.TextColumn("UF", width="small"),
         "distancia_km": st.column_config.NumberColumn("Distância (km)", format="%.0f"),
-        "nota_final": st.column_config.ProgressColumn("Nota final", min_value=0, max_value=100, format="%.1f",
-                                                      color=fmt.COR_DADO),
+        "nota_final": st.column_config.NumberColumn("Nota final", help="Nota de 0 a 100."),
+        "nota_final_barra": fmt.barra_nota(fmt.COR_DADO),
         **{f"nota_{c}": st.column_config.NumberColumn(
             r, format="%.0f", help=f"{fmt.TEXTO_CURTO_CRITERIO[c]}. Nota de 0 a 100 (percentil).")
            for c, r in fmt.CRITERIOS.items()},
-        "populacao": st.column_config.NumberColumn("População", format="localized"),
+        "populacao": st.column_config.NumberColumn("População"),
         "recomendada": st.column_config.TextColumn("Recomendada", width="small"),
     }
     if tem_estimativas:
         colunas["populacao_projetada"] = st.column_config.NumberColumn(
-            f"População {ano_projecao} (est.)", format="localized")
+            f"População {ano_projecao} (est.)")
         colunas["lacuna_academias"] = st.column_config.NumberColumn(
             "Lacuna (est.)", format="%+d", help="Academias a mais (+) ou a menos (−) que a referência da faixa de renda.")
         colunas["academias_qtd"] = st.column_config.NumberColumn("Academias", format="%d")
-    st.dataframe(tabela[list(colunas)], column_config=colunas, hide_index=True,
+    st.dataframe(fmt.tabela_br(tabela, list(colunas), {"populacao": 0, "populacao_projetada": 0, "nota_final": 1},
+                               {"nota_final_barra": "nota_final"}),
+                 column_config=colunas, hide_index=True,
                  alt="Tabela das cidades no raio com posição, distância, notas e estimativas.")
     st.caption(
         "Posição no raio = ordem da nota final entre as cidades do ranking dentro do raio. "
@@ -335,7 +337,7 @@ if not tabela.empty:
     )
     st.download_button(
         "Baixar CSV da região",
-        data=tabela[list(colunas)].to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
+        data=tabela[[c for c in colunas if not c.endswith("_barra")]].to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
         file_name=f"radar_expansao_regiao_{centro_id}_{raio}km.csv", mime="text/csv",
         icon=":material/download:",
     )

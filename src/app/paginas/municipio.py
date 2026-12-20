@@ -196,14 +196,16 @@ with col_tabela:
         for c in criterios.sort_values("ordem").itertuples()
     ])
     st.dataframe(
-        tabela_criterios, hide_index=True,
+        fmt.tabela_br(tabela_criterios, ["Componente", "Peso", "Nota", "nota_barra"], {"Nota": 1},
+                      {"nota_barra": "Nota"}),
+        hide_index=True,
         column_config={
             "Peso": st.column_config.NumberColumn(format="%.0f%%"),
             "Componente": st.column_config.TextColumn(
                 help="Passe o mouse nas barras do gráfico para ver o que cada um mede; o texto completo está "
                      "em \"Como o ranking é calculado\"."),
-            "Nota": st.column_config.ProgressColumn(min_value=0, max_value=100, format="%.1f",
-                                                    color=fmt.COR_DADO),
+            "Nota": st.column_config.NumberColumn(help="Nota de 0 a 100 no critério."),
+            "nota_barra": fmt.barra_nota(fmt.COR_DADO),
         },
         alt="Tabela com peso e nota de cada componente do ranking.",
     )

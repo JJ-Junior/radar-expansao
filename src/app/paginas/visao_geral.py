@@ -122,6 +122,7 @@ with st.container(border=True):
                          color=fmt.COR_SINAL_STREAMLIT.get(sinal, "gray"), width=190,
                          help="Data do dado usado no sinal" if quando else None)
                 st.markdown(texto or fmt.TRACO)
+        st.caption(fmt.DOLAR_QUAL_E_QUAL)
         st.page_link("paginas/contexto_macro.py", label="Ver Selic, IPCA e dólar no tempo",
                      icon=":material/arrow_forward:")
 
