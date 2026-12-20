@@ -1,94 +1,70 @@
-// Movimento: scroll suave (Lenis), animações de scroll (GSAP + ScrollTrigger), contadores.
-// Tudo é opcional: com "reduzir movimento" ligado ou sem as bibliotecas, a página fica estática e completa.
+// Movimento da página, sem biblioteca: entradas na rolagem, números contando e o menu do topo.
+// Com "reduzir movimento" ligado no sistema, tudo aparece pronto e parado.
 
-const prefereMenos = window.matchMedia("(prefers-reduced-motion: reduce)");
+export const REDUZIR = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export const movimentoLigado = () => !prefereMenos.matches && !!window.gsap && !!window.ScrollTrigger;
+let observador = null;
+const acoes = new WeakMap();
 
-let lenis = null;
-
-/** Guarda a altura real do cabeçalho (com o aviso de prévia) em --topo-total, para o mapa fixo e as âncoras. */
-export function medirCabecalho() {
-  const topo = document.querySelector(".topo");
-  const medir = () => document.documentElement.style.setProperty("--topo-total", `${topo.offsetHeight}px`);
-  medir();
-  new ResizeObserver(medir).observe(topo);
+function observar() {
+  if (observador) return observador;
+  observador = new IntersectionObserver((entradas) => {
+    for (const e of entradas) {
+      if (!e.isIntersecting) continue;
+      observador.unobserve(e.target);
+      e.target.classList.add("visivel");
+      acoes.get(e.target)?.forEach((fn) => fn());
+    }
+  }, { rootMargin: "0px 0px -12% 0px", threshold: 0.12 });
+  return observador;
 }
 
-/** Liga Lenis + ScrollTrigger e marca o <html> com a classe "movimento". */
-export function iniciarMovimento() {
-  if (!movimentoLigado()) return false;
-  const { gsap, ScrollTrigger } = window;
-  gsap.registerPlugin(ScrollTrigger);
-  document.documentElement.classList.add("movimento");
-
-  if (window.Lenis) {
-    lenis = new window.Lenis({ duration: 1.1, smoothWheel: true });
-    lenis.on("scroll", ScrollTrigger.update);
-    gsap.ticker.add((t) => lenis.raf(t * 1000));
-    gsap.ticker.lagSmoothing(0);
-  }
-  return true;
+/** Roda `fn` (uma vez) quando o elemento entra na tela e marca o elemento com .visivel. */
+export function quandoVisivel(el, fn) {
+  if (!el) return;
+  if (REDUZIR || !("IntersectionObserver" in window)) { el.classList.add("visivel"); fn?.(); return; }
+  if (fn) acoes.set(el, [...(acoes.get(el) ?? []), fn]);
+  observar().observe(el);
 }
 
-/** Âncoras internas (#secao) rolam com o Lenis quando ele está ativo. */
-export function ligarAncoras() {
-  document.addEventListener("click", (e) => {
-    const a = e.target.closest('a[href^="#"]');
-    if (!a || a.getAttribute("href").length < 2) return;
-    const alvo = document.querySelector(a.getAttribute("href"));
-    if (!alvo) return;
-    e.preventDefault();
-    rolarAte(alvo);
-    history.replaceState(history.state, "", a.getAttribute("href"));
+/** Todos os .surge ainda não observados. Chamar de novo depois de pôr conteúdo novo na página. */
+export function surgir(raiz = document) {
+  raiz.querySelectorAll(".surge:not([data-surge])").forEach((el) => { el.dataset.surge = ""; quandoVisivel(el); });
+}
+
+/** Conta de 0 (ou `de`) até `alvo` quando o elemento aparece, escrevendo com `formatar`. */
+export function contar(el, alvo, formatar, { de = 0, duracao = 1300 } = {}) {
+  if (!el || alvo == null || !Number.isFinite(+alvo)) return;
+  const final = formatar(+alvo);
+  if (REDUZIR) { el.textContent = final; return; }
+  el.textContent = formatar(de);
+  quandoVisivel(el, () => {
+    const inicio = performance.now();
+    const passo = (agora) => {
+      const t = Math.min(1, (agora - inicio) / duracao);
+      const suave = 1 - Math.pow(1 - t, 3);
+      el.textContent = t < 1 ? formatar(de + (alvo - de) * suave) : final;
+      if (t < 1) requestAnimationFrame(passo);
+    };
+    requestAnimationFrame(passo);
   });
 }
 
-export function rolarAte(elemento, { imediato = false } = {}) {
-  const topo = document.querySelector(".topo");
-  const deslocamento = -(topo ? topo.offsetHeight : 64) - 12;
-  if (lenis) {
-    lenis.resize();   // a página cresce depois de carregar (mapa, passos): o Lenis precisa da altura nova
-    lenis.scrollTo(elemento, { offset: deslocamento, immediate: imediato, force: true });
-  }
-  else elemento.scrollIntoView({ block: "start", behavior: imediato || prefereMenos.matches ? "auto" : "smooth" });
-}
-
-/** Entrada do hero: linhas do título sobem por trás de uma máscara. */
-export function animarHero() {
-  if (!movimentoLigado()) return;
-  const { gsap } = window;
-  gsap.from(".hero__titulo .linha > span", { yPercent: 110, duration: 1, ease: "power4.out", stagger: 0.12, delay: 0.1 });
-  gsap.from([".hero__lede", ".busca", ".kpis"], { y: 24, opacity: 0, duration: 0.8, ease: "power3.out", stagger: 0.12, delay: 0.5 });
-}
-
-/** Elementos com [data-revela] entram de baixo quando aparecem. */
-export function revelarAoRolar(raiz = document) {
-  if (!movimentoLigado()) return;
-  const { gsap, ScrollTrigger } = window;
-  const alvos = [...raiz.querySelectorAll("[data-revela]:not([data-revelado])")];
-  alvos.forEach((el) => el.setAttribute("data-revelado", ""));
-  gsap.set(alvos, { y: 36, opacity: 0 });
-  ScrollTrigger.batch(alvos, {
-    start: "top 88%",
-    once: true,
-    onEnter: (lote) => gsap.to(lote, { y: 0, opacity: 1, duration: 0.8, ease: "power3.out", stagger: 0.08 }),
+/** Topo: fundo sólido depois de rolar um pouco; botão do menu no celular. */
+export function iniciarTopo() {
+  const topo = document.getElementById("topo");
+  const botao = topo?.querySelector(".topo__abrir");
+  const menu = document.getElementById("menu");
+  if (!topo) return;
+  const aoRolar = () => topo.classList.toggle("topo--solido", window.scrollY > 24);
+  aoRolar();
+  window.addEventListener("scroll", aoRolar, { passive: true });
+  const fechar = () => { topo.classList.remove("topo--aberto"); botao?.setAttribute("aria-expanded", "false"); };
+  botao?.addEventListener("click", () => {
+    const aberto = topo.classList.toggle("topo--aberto");
+    botao.setAttribute("aria-expanded", String(aberto));
+    botao.setAttribute("aria-label", aberto ? "Fechar o menu" : "Abrir o menu");
   });
-}
-
-/** Número que conta de 0 até o valor quando entra na tela. */
-export function contar(elemento, valor, formatar) {
-  if (!movimentoLigado()) { elemento.textContent = formatar(valor); return; }
-  const { gsap } = window;
-  const obj = { v: 0 };
-  elemento.textContent = formatar(0);
-  gsap.to(obj, {
-    v: valor, duration: 1.6, ease: "power2.out", delay: 0.6,
-    onUpdate: () => { elemento.textContent = formatar(obj.v); },
-  });
-}
-
-/** Recalcula as posições depois de mudar o tamanho de algo. */
-export function atualizarGatilhos() {
-  if (window.ScrollTrigger) window.ScrollTrigger.refresh();
+  menu?.addEventListener("click", (e) => { if (e.target.closest("a")) fechar(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") fechar(); });
 }

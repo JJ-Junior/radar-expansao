@@ -56,5 +56,19 @@ export const dataCurta = (iso) => {
 /** Texto sem acento e em minúsculas, para a busca. */
 export const normalizar = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
+/** Escapa texto antes de inseri-lo em um contexto HTML. */
+export const htmlSeguro = (v) => String(v ?? "")
+  .replaceAll("&", "&amp;")
+  .replaceAll("<", "&lt;")
+  .replaceAll(">", "&gt;")
+  .replaceAll('"', "&quot;")
+  .replaceAll("'", "&#39;");
+
+/** Converte valores externos em uma largura CSS limitada ao intervalo 0..100. */
+export const percentualSeguro = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
+};
+
 /** Ordinal curto: 1 -> "1º". */
 export const ordinal = (n) => (vazio(n) ? TRACO : `${inteiro(n)}º`);
