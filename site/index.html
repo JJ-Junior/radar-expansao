@@ -188,7 +188,7 @@
           <p class="surge">O Radar de Expansão ranqueia as cidades brasileiras com 50 mil habitantes ou mais para uma rede de academias decidir onde e quando abrir novas unidades. Cada cidade recebe uma nota em cada critério, comparada com as <span data-campo="universo"></span> cidades avaliadas. A nota final é a média com estes pesos. Todos os dados são oficiais, do IBGE e do Banco Central.</p>
           <div class="limites surge">
             <span class="mono">Limites</span>
-            <p>O Radar indica a cidade, não o bairro nem o ponto. Aluguel, fluxo de pessoas e viabilidade de cada unidade ficam para a visita local.</p>
+            <p>O Radar indica a cidade, não o ponto. Bairros existem como piloto sob demanda no dashboard. Aluguel, fluxo de pessoas e viabilidade de cada unidade ficam para a visita local.</p>
           </div>
         </div>
         <ol class="criterios" data-campo="criterios"></ol>
@@ -212,7 +212,7 @@
       <div class="wrap">
         <p class="rotulo surge">Bastidores</p>
         <h2 id="feito-titulo" class="surge">Do dado público à decisão.</h2>
-        <p class="feito__intro surge">Os dados saem direto das APIs do IBGE e do Banco Central, passam por três camadas de tratamento num banco de dados e viram o ranking. A rotina é automática: toda segunda-feira o n8n dispara a coleta e a camada gold recalcula o ranking e o momento econômico.</p>
+        <p class="feito__intro surge">Os dados saem direto das APIs do IBGE e do Banco Central, passam por três camadas de tratamento num banco de dados e viram o ranking. A rotina é automática, agendada pelo n8n: carga completa seg, qua e sex às 06:00 e juros/dólar todo dia às 05:00; a camada gold recalcula o ranking e o momento econômico.</p>
         <div class="fluxo surge">
           <svg class="batimento batimento--fluxo" viewBox="0 0 220 42" preserveAspectRatio="none" aria-hidden="true">
             <path class="batimento__base" d="M0 21H83l7-4 9 14 10-28 10 21 9-3h92"/>
