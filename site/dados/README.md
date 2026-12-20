@@ -257,7 +257,7 @@ A malha do Brasil inteiro por município é baixada só em memória, para calcul
 
 ### `malha/municipios/<codigo_uf>.topo.json` — contorno dos municípios, um arquivo por UF
 
-Usada no mapa do simulador de região (dashboard e site), que carrega só as UFs que o raio toca.
+Usada no mapa do simulador de região do dashboard, que carrega só as UFs que o raio toca.
 Vem de `/api/v3/malhas/estados/<codigo_uf>?formato=application/json&qualidade=minima&intrarregiao=municipio`,
 com dois ajustes:
 
