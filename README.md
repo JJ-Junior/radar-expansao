@@ -16,6 +16,7 @@ Projeto Integrador do Data Challenger 2 da Pós Tech em Engenharia de Dados & IA
 | | |
 |---|---|
 | **Dashboard publicado** | **https://radar-expansao.streamlit.app** |
+| **Espelho do dashboard (autohospedado)** | https://radar-app.lovelearning.com.br — mesmo app e mesma gold; use se o app do Streamlit Cloud estiver hibernando — ele acorda em ~30 s com o botão *Yes, get this app back up!* |
 | **Site de apoio** | https://radar-expansao.lovelearning.com.br — a resposta em uma página, para o diretor ([seção 4.1](#41-site-de-apoio)) |
 | **Repositório** | https://github.com/JJ-Junior/radar-expansao |
 | **Planejamento** | [`prd.md`](prd.md) (o que o cliente quer) · [`spec.md`](spec.md) (como construímos) · [`agents.md`](agents.md) (regras para o assistente de IA) |
@@ -166,6 +167,8 @@ sem chamar as APIs de novo (`python -m src.transformacao.executar`).
 
 **https://radar-expansao.streamlit.app** — feito para o diretor de expansão entender em 30 segundos quais cidades
 priorizar e por quê. Prints do app publicado, lendo a gold ao vivo (20/12/2026):
+
+> **Espelho autohospedado:** https://radar-app.lovelearning.com.br (mesmo app, mesma gold) — use se o app do Streamlit Cloud estiver hibernando — ele acorda em ~30 s com o botão *Yes, get this app back up!*.
 
 | Visão geral: semáforo e as 5 recomendadas | Mapa das 687 cidades avaliadas |
 |---|---|
@@ -377,6 +380,8 @@ roda sozinha (`python -m src.ingestao.carga_incremental --fonte bcb`). Rodar de 
 
 **Publicar no Streamlit Cloud:** *Create app* → repositório `JJ-Junior/radar-expansao`, arquivo `src/app/app.py`; em
 *Advanced settings*, Python 3.12 e os três segredos acima. Sem o aviso "Dados de …" no topo, o app está lendo a API.
+O app gratuito do Streamlit Cloud hiberna depois de um tempo sem visitas; por isso o squad mantém o mesmo app num
+espelho autohospedado, https://radar-app.lovelearning.com.br (útil se o app do Streamlit Cloud estiver hibernando — ele acorda em ~30 s com o botão *Yes, get this app back up!*).
 
 **Automação:** suba o n8n ([`n8n/compose.yml`](n8n/compose.yml)) e o container de ETL
 ([`n8n/disparador/`](n8n/disparador/)) na mesma rede Docker do banco, importe os workflows e crie as duas credenciais
