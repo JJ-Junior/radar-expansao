@@ -126,5 +126,5 @@ vídeo do pitch e no *import map* de todos os módulos; os JSONs de `dados/` tam
 ### Imagens
 
 - `img/brasil-noite.jpg`: Brasil à noite, NASA Earth Observatory (Black Marble), domínio público, recortado na projeção do mapa.
-- `img/academia-vazia.webp` e `img/treino-limao.webp`: fotos ilustrativas de academia, sem marca nem academia real.
+- `img/academia-vazia.webp` e `img/treino-limao.webp`: imagens ilustrativas de academia geradas pelo squad com assistente de IA, sem marca nem academia real.
 - `img/previa.jpg` e `img/pitch-poster.jpg`: geradas pelo projeto a partir dos próprios dados e do vídeo do pitch.
