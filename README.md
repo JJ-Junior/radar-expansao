@@ -23,7 +23,9 @@ Projeto Integrador do Data Challenger 2 da Pós Tech em Engenharia de Dados & IA
 
 ### A resposta em 30 segundos
 
-Ranking calculado pela gold em 07/12/2026, entre os **687 municípios com 50 mil habitantes ou mais**:
+As 5 cidades recomendadas pela gold recalculada em 20/12/2026, entre os **687 municípios com 50 mil habitantes ou mais**
+(lista com trava de renda e no máximo uma cidade por região imediata; Manaus e Porto Velho, 5º e 6º na nota, ficam fora
+pela renda):
 
 | # | Cidade | Nota (0–100) | Por quê (pontos fortes) |
 |---|---|---|---|
@@ -34,7 +36,7 @@ Ranking calculado pela gold em 07/12/2026, entre os **687 municípios com 50 mil
 | 5 | **Santana de Parnaíba (SP)** | 75,4 | poder de compra e mercado formal |
 
 **Momento econômico: ESPERAR** (pontuação −1). Juros verdes (Selic em queda de 1,25 p.p. em 12 meses), inflação vermelha
-(IPCA de 4,63% em 12 meses, acima do teto de 4,5%) e câmbio vermelho (dólar em alta, com alerta de curto prazo). Na prática:
+(IPCA de 4,82% em 12 meses até novembro, acima do teto de 4,5%) e câmbio vermelho (dólar em alta, com alerta de curto prazo). Na prática:
 preparar as 5 praças agora e assinar contratos quando o semáforo virar. O ranking completo, a ficha de cada cidade e as
 regras ficam no dashboard; os números exatos de hoje estão sempre lá.
 
