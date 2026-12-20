@@ -52,6 +52,7 @@ QUALIDADE_INICIAL = 88           # JPG: desce de 4 em 4 ate caber no limite
 QUALIDADE_MINIMA = 60
 ESPERA_FONTES_MS = 8000          # tempo para o navegador carregar as fontes do Google Fonts
 TIMEOUT_SEGUNDOS = 90
+ESPERA_PNG_SEGUNDOS = 30         # no Windows o msedge.exe volta na hora e o PNG chega segundos depois
 NAVEGADORES = [                  # o primeiro que existir na maquina e usado
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
     r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
@@ -68,6 +69,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -177,8 +179,13 @@ def fotografar(pagina: Path, png: Path) -> None:
                "--force-device-scale-factor=1", f"--window-size={LARGURA},{ALTURA}",
                f"--virtual-time-budget={ESPERA_FONTES_MS}", f"--screenshot={png}", pagina.as_uri()]
     subprocess.run(comando, check=True, timeout=TIMEOUT_SEGUNDOS, capture_output=True)
-    if not png.exists():
-        raise RuntimeError("o navegador nao gerou o PNG")
+    # o Edge do Windows repassa o trabalho a outro processo e sai antes de gravar: espera o arquivo aparecer
+    limite = time.monotonic() + ESPERA_PNG_SEGUNDOS
+    while not (png.exists() and png.stat().st_size > 0):
+        if time.monotonic() > limite:
+            raise RuntimeError(f"o navegador nao gerou o PNG em {ESPERA_PNG_SEGUNDOS} s")
+        time.sleep(0.5)
+    time.sleep(1)  # margem para o navegador terminar de gravar o arquivo
 
 
 def salvar_jpg(png: Path) -> tuple:

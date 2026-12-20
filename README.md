@@ -159,7 +159,7 @@ JOIN   bronze.api_resposta                b ON b.resposta_id  = f.bronze_id
 WHERE  r.municipio_id = 2611606;                    -- Recife
 ```
 
-O `url` reproduz a chamada original ao IBGE e o `payload` guarda o JSON que ela devolveu. O mesmo vale para os fatos macro
+Resultado real no banco: [print 21](#54-como-o-avaliador-confere-o-banco) (e a linha da bronze com o payload no print 22). O `url` reproduz a chamada original ao IBGE e o `payload` guarda o JSON que ela devolveu. O mesmo vale para os fatos macro
 (`silver.fato_indicador_macro.bronze_id`). Se algo der errado nas camadas de cima, a silver e a gold são refeitas da bronze
 sem chamar as APIs de novo (`python -m src.transformacao.executar`).
 
@@ -329,8 +329,12 @@ O banco é um Supabase autohospedado, sem acesso público de escrita. Quem avali
 |---|---|
 | ![Contagem de linhas das três camadas no Supabase Studio](docs/img/banco/19-studio-contagens-bronze-silver-gold.jpg) | ![Execuções automáticas do n8n no Supabase Studio](docs/img/banco/20-studio-execucoes-automaticas.jpg) |
 
+| Print 21: rastreio de Recife, da nota de mercado na gold (98,83) até a chamada ao IBGE na bronze: população 1.588.983 (2026), fato da silver com `bronze_id` 250, endpoint, parâmetros, URL, data de ingestão e hash. Mesma consulta da seção 3.3, em formato vertical (uma linha por campo) | Print 22: a linha 250 de `bronze.api_resposta` com o payload aberto linha a linha (`jsonb_pretty`). A série vem filtrada só para Recife; o JSON original tem 25.208 bytes (24.947 caracteres) e os 185 municípios de Pernambuco |
+|---|---|
+| ![Rastreio de Recife da gold até a bronze no Supabase Studio](docs/img/banco/21-studio-rastreio-recife-gold-silver-bronze.jpg) | ![Linha da bronze com o payload da API do IBGE no Supabase Studio](docs/img/banco/22-studio-bronze-linha-com-payload.jpg) |
+
 3. **As consultas**, que qualquer pessoa com acesso de leitura roda no SQL Editor. Além do rastreio da gold até a bronze
-   (seção 3.3), estas duas geram os prints acima:
+   (seção 3.3), estas geram os prints acima:
 
 ```sql
 -- Print 19: tabelas das camadas bronze, silver e gold com a contagem de linhas
@@ -360,7 +364,86 @@ where  disparado_por = 'agenda_n8n'
            and to_char(iniciado_em at time zone 'America/Sao_Paulo', 'HH24:MI') = '13:38'))
 group  by date_trunc('minute', iniciado_em)
 order  by min(iniciado_em);
+
+-- Print 21: rastreio de Recife, da nota na gold até a chamada original na bronze
+-- (mesma consulta da seção 3.3, apresentada em formato vertical: uma linha por campo)
+with rastreio as (
+  select r.municipio_nome, r.nota_mercado,
+         g.populacao, g.populacao_ano,
+         f.valor, f.flag_valor, f.bronze_id,
+         b.fonte, b.endpoint, b.parametros, b.lote, b.url, b.ingerido_em, b.payload_hash
+  from   gold.ranking_expansao            r
+  join   gold.indicadores_municipio       g on g.municipio_id = r.municipio_id
+  join   silver.fato_indicador_municipal  f on f.municipio_id = g.municipio_id
+                                         and f.indicador_id = 'populacao_estimada'
+                                         and f.ano          = g.populacao_ano
+  join   bronze.api_resposta              b on b.resposta_id  = f.bronze_id
+  where  r.municipio_id = 2611606                -- Recife
+)
+select v.ordem, v.camada, v.campo, v.valor
+from   rastreio,
+lateral (values
+  (1,  'gold',   'municipio_nome',             municipio_nome),
+  (2,  'gold',   'nota_mercado',               nota_mercado::text),
+  (3,  'gold',   'populacao (indicador usado)', populacao::text),
+  (4,  'gold',   'populacao_ano',              populacao_ano::text),
+  (5,  'silver', 'fato.valor',                 valor::text),
+  (6,  'silver', 'fato.flag_valor',            flag_valor::text),
+  (7,  'silver', 'fato.bronze_id',             bronze_id::text),
+  (8,  'bronze', 'fonte',                      fonte::text),
+  (9,  'bronze', 'endpoint',                   endpoint::text),
+  (10, 'bronze', 'parametros',                 parametros::text),
+  (11, 'bronze', 'lote',                       lote::text),
+  (12, 'bronze', 'url',                        url::text),
+  (13, 'bronze', 'ingerido_em (Brasília)',     to_char(ingerido_em at time zone 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI:SS')),
+  (14, 'bronze', 'payload_hash',               payload_hash::text)
+) as v(ordem, camada, campo, valor)
+order by v.ordem;
+
+-- Print 22: a linha da bronze com o payload aberto (a resposta do IBGE que deu a população de Recife).
+-- A série do payload traz os 185 municípios de PE; no print ela aparece filtrada só para Recife,
+-- e o restante do JSON é o original, linha a linha (jsonb_pretty).
+with b as (
+  select r.*, (select s from jsonb_array_elements(r.payload->0->'resultados'->0->'series') s
+               where s->'localidade'->>'id' = '2611606')                         as serie_recife,
+         jsonb_array_length(r.payload->0->'resultados'->0->'series')             as municipios_no_payload
+  from bronze.api_resposta r where r.resposta_id = 250
+)
+select ordem, campo, valor from (
+  select 1 ordem, 'resposta_id' campo, resposta_id::text valor from b
+  union all select 2, 'fonte · endpoint', fonte || ' · ' || endpoint from b
+  union all select 3, 'ingerido_em (Brasília)', to_char(ingerido_em at time zone 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI:SS') from b
+  union all select 4, 'payload (tamanho)', octet_length(payload::text) || ' bytes · ' || length(payload::text) || ' caracteres · ' || municipios_no_payload || ' municípios na série' from b
+  union all select 4 + n, 'payload', replace(linha, ' ', chr(160))
+  from b, regexp_split_to_table(jsonb_pretty(jsonb_set(payload, '{0,resultados,0,series}', jsonb_build_array(serie_recife))), E'\n') with ordinality as t(linha, n)
+) x order by ordem;
 ```
+
+### 5.5 Carga inicial completa num banco vazio
+
+Para provar que o projeto sobe do zero, a sequência da seção 6 rodou num **Postgres 17 vazio e descartável** (container
+Docker local, criado e removido no mesmo roteiro), chamando as APIs reais do IBGE e do BCB com o código da `main`, em
+20/12/2026. Log completo, com horário de cada etapa: [`docs/evidencias/carga-inicial-banco-vazio.log`](docs/evidencias/carga-inicial-banco-vazio.log).
+
+| Etapa | Comando | Resultado |
+|---|---|---|
+| Banco vazio | Postgres 17.12, 0 tabelas em bronze/silver/gold | ok |
+| Schemas, papéis e RLS | `00_schemas_roles.sql` (como administrador) | ok |
+| Estrutura das camadas | `python -m src.transformacao.criar_estrutura` | 13 arquivos SQL, 1 s |
+| Carga inicial da bronze | `python -m src.ingestao.carga_inicial` | 14 recursos, 76 chamadas, **0 erro**, 69 respostas gravadas, 21 min 39 s (3 tempos esgotados do IBGE resolvidos pela nova tentativa automática) |
+| Silver e gold | `python -m src.transformacao.executar` | testes **silver 14/14** e **gold 31/31** aprovados, 1 min 35 s |
+| **Total** | | **23 min 28 s** |
+
+| Camada | Linhas no banco novo |
+|---|---|
+| bronze | `api_resposta` 69 · `execucao` 14 · `trava_carga` 1 |
+| silver | `dim_regiao` 5 · `dim_uf` 27 · `dim_municipio` 5.571 · `dim_calendario` 11.322 · `dim_indicador` 19 · `fato_indicador_municipal` 969.202 · `fato_indicador_macro` 7.682 |
+| gold | `indicadores_municipio` 5.571 · `ranking_expansao` 687 · `ranking_criterio` 7 · `parametro_ranking` 18 · `contexto_macro` 144 · `momento_expansao` 70 · `momento_atual` 1 |
+
+A silver e a gold saíram **idênticas às do banco de produção** (seção 3.1), com o mesmo top 5 (Recife 80,97; Rio de Janeiro
+79,58; Cuiabá 76,84; Itajaí 76,49; Santana de Parnaíba 75,42) e o mesmo semáforo (*Esperar*). Só a bronze é menor: a de
+produção guarda também as respostas das cargas incrementais e da primeira carga pelo n8n (cenário B, 368 respostas em
+27/11/2026); como a bronze só recebe `INSERT`, esse histórico fica.
 
 ## 6. Como rodar o projeto
 
