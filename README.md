@@ -20,7 +20,7 @@ Projeto Integrador do Data Challenger 2 da Pós Tech em Engenharia de Dados & IA
 | **Repositório** | https://github.com/JJ-Junior/radar-expansao |
 | **Planejamento** | [`prd.md`](prd.md) (o que o cliente quer) · [`spec.md`](spec.md) (como construímos) · [`agents.md`](agents.md) (regras para o assistente de IA) |
 | **Processo com IA** | [`prompts/`](prompts/README.md) — um registro por etapa (1 a 8): pedido, entrega e o que o squad ajustou |
-<!-- APRESENTACAO: linha da apresentação executiva em PDF (docs/) entra aqui quando o arquivo for adicionado -->
+| **Apresentação executiva** | [`docs/apresentacao-radar-de-expansao.pdf`](docs/apresentacao-radar-de-expansao.pdf) — 6 slides: cliente e problema, solução, arquitetura, ranking e recomendação, uso de IA, próximos passos |
 
 ### A resposta em 30 segundos
 
@@ -370,7 +370,7 @@ radar-expansao/
 ├── n8n/                         workflows exportados (sem credenciais), compose do n8n
 │   └── disparador/              container de ETL que o n8n chama no cenário A
 ├── tests/                       testes automatizados (pytest)
-├── docs/img/                    prints do dashboard e do n8n
+├── docs/                        apresentação executiva (PDF) e prints do dashboard e do n8n (img/)
 ├── .github/workflows/           CI: segredos, lint, testes e contrato da gold
 ├── .streamlit/                  tema do app e modelo dos segredos
 ├── requirements.txt             dependências com versão fixa
