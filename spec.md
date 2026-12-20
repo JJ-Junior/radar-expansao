@@ -30,7 +30,7 @@
 ## 1. Visão geral
 
 O Radar de Expansão é um Lakehouse em três camadas (bronze → silver → gold) num único banco Postgres (Supabase),
-alimentado pelas APIs públicas do IBGE e do Banco Central, atualizado semanalmente pelo n8n e consumido por um dashboard Streamlit.
+alimentado pelas APIs públicas do IBGE e do Banco Central, atualizado pelo n8n (carga completa segunda, quarta e sexta; Selic e dólar todo dia) e consumido por um dashboard Streamlit.
 **Supabase e n8n são autohospedados via Docker** (Supabase num perfil enxuto: Postgres, API REST e Studio).
 Todos os horários seguem o fuso **America/Sao_Paulo**.
 
@@ -62,7 +62,7 @@ flowchart LR
         API["API REST<br/>só schema gold · leitura"]
     end
 
-    N8N["n8n autohospedado (Docker)<br/>agenda semanal · America/Sao_Paulo"] -.->|"A: HTTP interno"| PY
+    N8N["n8n autohospedado (Docker)<br/>seg, qua e sex 06:00 + diário 05:00 · America/Sao_Paulo"] -.->|"A: HTTP interno"| PY
     N8N -.->|"B: executa"| WF
     Fontes --> PY
     Fontes --> WF
@@ -656,13 +656,13 @@ As regras desta seção e da seção 6 (lotes, limites, janelas, retry) valem **
 **Duas cadências (v0.15).** O job **diário** (todos os dias às 05:00) roda só a fonte BCB
 (`python -m src.ingestao.carga_incremental --fonte bcb`: Selic 432 e dólar 10813 na janela incremental de ~35 dias,
 mais a série mensal 433 — 3 chamadas leves) e em seguida `python -m src.transformacao.executar`, que recalcula a gold
-**mesmo sem resposta nova** (renova `calculado_em`, evita falso alerta da sentinela de idade). O job **semanal**
-(segunda às 06:00) continua completo, com o IBGE. A trava (seção 8.3) serializa os dois: se coincidirem, o segundo
+**mesmo sem resposta nova** (renova `calculado_em`, evita falso alerta da sentinela de idade). O job **completo**
+(segunda, quarta e sexta às 06:00, agenda da entrega) continua com o IBGE. A trava (seção 8.3) serializa os dois: se coincidirem, o segundo
 registra `ignorada_trava` e termina sem chamar as APIs.
 
 ## 8. Ingestão e automação: dois cenários
 
-O n8n roda **autohospedado via Docker** e agenda a atualização semanal no fuso **America/Sao_Paulo**.
+O n8n roda **autohospedado via Docker** e agenda as atualizações no fuso **America/Sao_Paulo** (completa segunda, quarta e sexta às 06:00; BCB todo dia às 05:00).
 A diferença entre os cenários é **quem chama as APIs e grava na bronze**. Os dois são construídos na trilha de desenvolvimento e
 comparados; **o squad escolheu o cenário A como rotina oficial da entrega** (o B fica pronto, inativo, para demonstração — seção 8.5).
 
@@ -692,7 +692,7 @@ Os `POST` e o `GET /job` exigem o header `X-Radar-Token`, guardado no n8n como c
 Códigos comuns: **200** sucesso, **409** ocupado ou trava, **500** erro, **401** token, **429** muitos disparos
 (30 por minuto por IP, com `Retry-After`).
 
-**Contrato assíncrono do cenário A semanal (v0.15):** a carga incremental completa pode passar de qualquer timeout HTTP
+**Contrato assíncrono do cenário A completo (v0.15):** a carga incremental completa pode passar de qualquer timeout HTTP
 razoável, então o `POST /rodar/cenario-a` não segura a conexão: devolve **202** com `{job, job_id, status: "aceito", consulta}`
 e roda o job em segundo plano (mesma trava local, mesma trava do banco com heartbeat). O resultado — o mesmo JSON de antes
 (`status`, etapas e código de saída de cada script, resumo de `bronze.execucao`, duração e commit) — fica no registro do
@@ -704,7 +704,7 @@ Workflow **Radar · Cenário A** (`n8n/radar-expansao-cenario-a.json`):
 
 ```mermaid
 flowchart LR
-    T["Schedule Trigger<br/>segunda 06:00"] --> S["GET /saude"]
+    T["Schedule Trigger<br/>seg, qua e sex 06:00"] --> S["GET /saude"]
     S -- livre --> P["POST /rodar/cenario-a<br/>timeout 30 s"]
     P -- "202 + job_id" --> C["GET /job/id<br/>a cada 30 s, até 120×"]
     C -- concluido --> J["Resultado do job<br/>(codigo_http real)"]
@@ -725,17 +725,17 @@ o job pode continuar no container; antes de novo disparo, conferir o log em `/lo
 
 Workflow **Radar · Cenário A · diário** (`n8n/radar-expansao-cenario-a-diario.json`, v0.15): todos os dias às 05:00,
 `GET /saude` → `POST /rodar/cenario-a-diario` (síncrono, timeout de 10 min) → registra o resultado em `bronze.execucao`,
-como o semanal.
+como o completo.
 
 **Alerta ativo de falha (v0.15):** error workflow **Radar · Cenário A · erro** (`n8n/radar-expansao-cenario-a-erro.json`),
-configurado nos dois workflows do A (semanal e diário). Registra a falha em `bronze.execucao` com `recurso = 'alerta_falha'`
+configurado nos dois workflows do A (completo e diário). Registra a falha em `bronze.execucao` com `recurso = 'alerta_falha'`
 e **notifica** num webhook compatível com Slack/Discord, cuja URL o squad configura dentro do n8n (marcador
 `<URL_DO_WEBHOOK_DE_ALERTA>` no nó *Monta o alerta*; sem canal configurado, fica só o registro). Ele **não solta a trava**:
 a trava é do container, renovada por heartbeat (seção 8.3); soltá-la aqui poderia liberar uma carga ainda viva.
 
 - `src/ingestao/` faz as chamadas com `requests` (timeout, 3 tentativas, validação de `content-type`) e grava na bronze.
 - Carga inicial (milhares de municípios, chamadas de até 22 s): roda à mão no container, fora do disparo do n8n.
-  A incremental semanal roda pelo contrato assíncrono acima — nenhum timeout HTTP limita a duração da carga.
+  A incremental completa roda pelo contrato assíncrono acima — nenhum timeout HTTP limita a duração da carga.
 - No servidor o container usa `TZ=America/Sao_Paulo` e o papel `etl_radar`.
 
 ### 8.2 Cenário B — ingestão no próprio n8n
@@ -776,7 +776,7 @@ flowchart LR
 
 ### 8.3 Convivência dos cenários: trava e agenda
 
-- **Agendas diferentes:** job diário leve do BCB todos os dias às 05:00 (ativo); cenário A completo na segunda às 06:00 (ativo);
+- **Agendas diferentes:** job diário leve do BCB todos os dias às 05:00 (ativo); cenário A completo na segunda, quarta e sexta às 06:00 (ativo);
   cenário B na segunda às 07:00, desligado por padrão (roda manual, para demonstração e comparação).
 - **Trava de carga:** toda execução, nos dois cenários, começa tentando pegar a trava e só segue se conseguir. Se não conseguir,
   registra `status = 'ignorada_trava'` em `bronze.execucao` e termina sem chamar as APIs. A trava vale entre processos e

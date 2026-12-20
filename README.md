@@ -81,7 +81,7 @@ flowchart LR
         IBGE["IBGE<br/>Localidades + Agregados v3"]
         BCB["Banco Central<br/>SGS"]
     end
-    N8N["n8n<br/>agenda: segunda 06:00<br/>+ job diário do BCB"] -->|"HTTP interno<br/>(cenário A)"| ETL["Python · src/ingestao<br/>container de ETL"]
+    N8N["n8n<br/>carga completa: seg, qua e sex 06:00<br/>+ job diário do BCB 05:00"] -->|"HTTP interno<br/>(cenário A)"| ETL["Python · src/ingestao<br/>container de ETL"]
     Fontes --> ETL
     ETL -->|"JSON como veio<br/>INSERT apenas"| B[("bronze<br/>api_resposta (jsonb)<br/>execucao · trava_carga")]
     B -->|"silver.atualizar()<br/>achata, tipa, trata ausentes"| S[("silver<br/>modelo estrela<br/>5 dimensões + 2 fatos")]
@@ -188,9 +188,9 @@ O n8n mantém o Radar atualizado sem ninguém mexer. Workflows exportados **sem 
 
 | Workflow | Agenda | O que faz |
 |---|---|---|
-| **Radar · Cenário A** (rotina oficial) | segunda 06:00 | chama o container de ETL ([`n8n/disparador/`](n8n/disparador/)), que roda a carga incremental em Python (compara o último período salvo com o que a API tem e busca só o novo) e depois silver → gold com os testes; o n8n acompanha o job e registra o resultado |
-| **Radar · Cenário A · diário** | todo dia 05:00 | só BCB (Selic, dólar e IPCA mensal) + transformação, para o semáforo nunca ficar mais de 1 dia atrasado |
-| **Radar · Cenário A · erro** | quando um A falha | registra a falha em `bronze.execucao` e notifica por webhook |
+| **Radar · Cenário A** (rotina oficial) | segunda, quarta e sexta 06:00 | chama o container de ETL ([`n8n/disparador/`](n8n/disparador/)), que roda a carga incremental em Python (compara o último período salvo com o que a API tem e busca só o novo) e depois silver → gold com os testes; o n8n acompanha o job e registra o resultado |
+| **Radar · Cenário A · diário** | todo dia 05:00 | só BCB (Selic, dólar e IPCA mensal) + transformação completa: a gold e o semáforo são recalculados todo dia, e o semáforo nunca fica mais de 1 dia atrasado |
+| **Radar · Cenário A · erro** (alerta de falha, ativo) | quando um A falha | é o *error workflow* dos dois A: registra a falha em `bronze.execucao` e dispara o alerta |
 | **Radar · Cenário B** (demonstração) | manual | o próprio n8n chama IBGE e BCB nó a nó e grava na mesma bronze (`origem_carga = 'n8n'`), com a mesma trava e a mesma transformação |
 
 Os dois cenários gravam na **mesma bronze** com a mesma trava contra execução simultânea (`bronze.trava_carga`, renovada por

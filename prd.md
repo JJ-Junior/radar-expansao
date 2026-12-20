@@ -1,6 +1,7 @@
 # prd.md — Radar de Expansão · Rede de academias
 
 > **Versão da entrega (20/12/2026)** — conteúdo da v0.8. Cliente confirmado pelo squad: rede de academias. Qualquer mudança de critério ou peso é registrada aqui antes de ir para o código.
+> Agenda da entrega (20/12/2026): carga completa segunda, quarta e sexta às 06:00; job diário do BCB às 05:00; alerta de falha ativo.
 > v0.8: job diário BCB detalhado (série mensal 433 junto; transformação completa silver → gold); lacuna de academias com densidade atual bruta, sem limites P5–P95 (§4.3); colunas informativas de persistência × transitoriedade por sinal macro (§5.2) — semáforo e pesos inalterados.
 > v0.7: job diário BCB (Selic/dólar) + semanal IBGE; atualização da janela de 30 dias sempre fresca.
 > v0.6: "fator quando" com janela móvel de 30 dias até o último fechamento (câmbio e juros) e alerta de alta de curto prazo no câmbio.
@@ -163,14 +164,14 @@ O squad usa estas perguntas para checar se o ranking faz sentido para **este** c
 **Dentro**
 - Todos os municípios do Brasil nas camadas bronze e silver; ranking para os municípios com 50 mil habitantes ou mais.
 - Indicadores do IBGE (população, Censo 2022, PIB, renda, academias por CNAE, salário médio, IPCA) e do BCB (Selic, dólar).
-- Atualização semanal automática.
+- Atualização automática: carga completa (IBGE + BCB + silver + gold) segunda, quarta e sexta às 06:00 (Brasília); Selic e dólar todo dia, com recálculo da gold e do semáforo; alerta de falha ativo.
 - Dashboard com ranking filtrável por região e estado, ficha do município, momento económico e explicação do cálculo.
 - Simulador de região: cidades num raio escolhido, com nota e lacuna estimada de academias.
 
 **Dentro (v0.7 — job diário BCB; detalhado na v0.8)**
 - Job diário leve para Selic (BCB 432) e dólar (BCB 10813) — janela ~35 dias, 2 chamadas — mais a série mensal IPCA do BCB (433, 1 chamada), que já vem na mesma fonte.
 - Depois da ingestão, a transformação completa silver → gold com testes (`executar.py`, segundos): recalcula a gold mesmo sem dado novo, mantendo a data de cálculo fresca para o alerta de idade do dashboard.
-- Job semanal completo para IBGE (população, PIB, Censo, CNAE, salário, IPCA).
+- Job completo para IBGE e BCB (população, PIB, Censo, CNAE, salário, IPCA, Selic, dólar) segunda, quarta e sexta às 06:00 (agenda da entrega, 20/12/2026).
 - A trava existente (§8.3 spec) serializa as execuções; `ORIGEM_CARGA_SILVER` continua `'python'`.
 
 **Fora**
