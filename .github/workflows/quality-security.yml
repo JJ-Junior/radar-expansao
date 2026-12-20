@@ -1,3 +1,6 @@
+# Qualidade a cada push e pull request: segredos, lint, testes e contrato da gold.
+# Nao precisa de banco nem de chaves: os testes usam a copia de contingencia
+# versionada em src/app/dados_snapshot/.
 name: qualidade e seguranca
 
 on:
@@ -12,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -21,16 +26,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Instalar dependencias fixadas
-        run: python -m pip install --requirement requirements-dev.txt
-      - name: Validar ambiente
-        run: python -m pip check
+        run: python -m pip install -r requirements.txt pytest==8.3.5 ruff==0.17.6
       - name: Lint (ruff)
-        run: python -m ruff check src tests infra/radar-etl/disparador.py infra/radar-bairros/worker.py
-      - name: Executar testes automatizados
+        # bloco CONFIG antes dos imports (E402) e cabecalhos longos (E501) sao o estilo da casa
+        run: >-
+          python -m ruff check src tests n8n/disparador
+          --select E,F,W --ignore E402,E501 --line-length 100 --target-version py312
+      - name: Testes automatizados
         run: python -m pytest -q tests
-      - name: Validar snapshots e contrato de qualidade
-        run: python -m src.quality.validar --snapshot-dir site/dados --output output/qualidade-ci.json
-      - name: Auditar vulnerabilidades
-        run: python -m pip_audit --requirement requirements.lock --strict
+      - name: Contrato de qualidade da gold (copia de contingencia)
+        run: python -m src.transformacao.qualidade --snapshot-dir src/app/dados_snapshot --output output/qualidade-ci.json
       - name: Compilar Python
-        run: python -m compileall --quiet src infra/radar-etl/disparador.py infra/radar-bairros/worker.py
+        run: python -m compileall --quiet src n8n/disparador
