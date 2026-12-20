@@ -160,7 +160,7 @@ def carregar_agregado(conn, rodada_id: str, modo: str, disparado_por: str,
                 parametros = {"agregado": agregado, "periodos": info["periodos"],
                               "variaveis": variaveis, **params}
                 nova = ex.gravar("IBGE", caminho, parametros, url, nome_lote, status, dados,
-                                 info["modificacao"], texto[0] if texto else None)
+                                 info["modificacao"], texto[-1] if texto else None)
                 log.info("  [%s] lote %s: %s", recurso, nome_lote, "gravado" if nova else "ja existia")
     if ex.lotes_com_erro:
         raise RuntimeError(f"lotes com erro: {', '.join(ex.lotes_com_erro)}")

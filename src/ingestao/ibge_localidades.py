@@ -73,7 +73,7 @@ def carregar(conn, rodada_id: str, modo: str, disparado_por: str) -> None:
                                                  capturar_texto=texto)
                 ex.chamadas_ok += 1
                 ex.gravar("IBGE", endpoint, parametros, url, LOTE, status, dados,
-                          payload_original=texto[0] if texto else None)
+                          payload_original=texto[-1] if texto else None)
         except Exception as erro:  # registrado em bronze.execucao; segue para o proximo recurso
             log.error("[%s] erro: %s", recurso, erro)
             falhas.append(recurso)

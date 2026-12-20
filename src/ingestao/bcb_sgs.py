@@ -112,7 +112,7 @@ def baixar_janela(ex: Execucao, codigo: str, inicio: date, fim: date | None) -> 
         log.info("  [%s] %s: nada novo", ex.recurso, lote)
         return
     nova = ex.gravar("BCB", endpoint, {"serie": codigo, **params}, url, lote, status, dados,
-                     payload_original=texto[0] if texto else None)
+                     payload_original=texto[-1] if texto else None)
     log.info("  [%s] %s: %d registros, %s", ex.recurso, lote, len(dados),
              "gravado" if nova else "ja existia")
 
