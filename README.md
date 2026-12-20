@@ -322,11 +322,9 @@ O banco é um Supabase autohospedado, sem acesso público de escrita. Quem avali
    números da tabela da seção 3.1.
 2. **Prints do banco** (Supabase Studio), tirados na carga final:
 
-<!-- PRINTS_DO_BANCO: entram aqui os prints do Supabase Studio (docs/img/banco/):
-     1) uma linha de bronze.api_resposta com payload, fonte, endpoint, parametros e ingerido_em;
-     2) a consulta de rastreio de Recife (seção 3.3) com o resultado;
-     3) a contagem das tabelas das três camadas;
-     4) a consulta das rodadas automáticas (seção 5.3) com o resultado. -->
+<!-- PRINTS_DO_BANCO: entram aqui, com legenda, os prints do SQL Editor do Supabase Studio:
+     19) tabelas das camadas bronze, silver e gold com a contagem de linhas (iguais às da seção 3.1);
+     20) rodadas automáticas do n8n em bronze.execucao (as quatro da tabela da seção 5.3). -->
 
 3. **As consultas do README**, que qualquer pessoa com acesso de leitura roda no SQL Editor: rastreio da gold até a
    bronze (seção 3.3) e rodadas da automação (seção 5.3).
