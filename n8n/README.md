@@ -2,6 +2,11 @@
 
 Automação da etapa 6. Os dois cenários de ingestão do [`spec.md`](../spec.md) (seção 8) gravam na mesma bronze, com a
 mesma trava (`bronze.trava_carga`) e a mesma transformação (`src/transformacao/executar.py`, rodada pelo container de ETL).
+Os três arquivos do cenário A foram exportados do n8n do servidor em 20/12/2026, depois da publicação da versão da entrega.
+
+**Agenda ativa** (America/Sao_Paulo): diário às 05:00 (BCB + silver + gold + semáforo) e carga completa segunda, quarta
+e sexta às 06:00 (IBGE + BCB + silver + gold); se algum falhar, o **Radar · Cenário A · erro** registra a falha em
+`bronze.execucao`. Os jobs não se sobrepõem: horários diferentes (o diário leva menos de 1 minuto) e a mesma trava do banco.
 
 | Arquivo | Workflow | O que faz |
 |---|---|---|
@@ -40,7 +45,8 @@ mesma trava (`bronze.trava_carga`) e a mesma transformação (`src/transformacao
    - nó **Grava cada resposta** → escolha o workflow **Radar · Cenário B · grava resposta** (no arquivo está o marcador
      `ID_DO_SUBWORKFLOW_GRAVAR`);
    - **Settings → Error workflow** → **Radar · Cenário B · erro** (marcador `ID_DO_WORKFLOW_DE_ERRO`).
-4. Nos dois workflows do A (**completo e diário**): **Settings → Error workflow** → **Radar · Cenário A · erro**.
+4. Nos dois workflows do A (**completo e diário**): **Settings → Error workflow** → **Radar · Cenário A · erro** (marcador
+   `ID_DO_WORKFLOW_DE_ERRO_A` nos arquivos).
 5. **Canal de alerta (opcional, recomendado):** nos nós *Monta o alerta* dos dois workflows de erro, troque o marcador
    `<URL_DO_WEBHOOK_DE_ALERTA>` pela URL do webhook (Slack ou Discord) criada pelo squad **dentro do n8n** — a URL não vai
    para o repositório. Sem canal configurado, a falha fica só registrada em `bronze.execucao`.
@@ -54,9 +60,9 @@ mesma trava (`bronze.trava_carga`) e a mesma transformação (`src/transformacao
 
 | Workflow | Situação |
 |---|---|
-| Radar · Cenário A | **ativo** — rotina oficial, segunda, quarta e sexta 06:00 (America/Sao_Paulo); versão assíncrona da entrega, executada de ponta a ponta em 20/12/2026 (prints no README, seção 5) |
-| Radar · Cenário A · diário | **ativo** — todos os dias 05:00: Selic e dólar + recálculo da gold e do semáforo |
-| Radar · Cenário A · erro | **ativo** — alerta de falha; *error workflow* do A completo e do diário |
+| Radar · Cenário A | **ativo** — carga completa segunda, quarta e sexta 06:00 (America/Sao_Paulo); versão assíncrona da entrega, executada de ponta a ponta em 20/12/2026 11:32 (prints no README, seção 5.1) |
+| Radar · Cenário A · diário | **ativo** — todos os dias 05:00: Selic e dólar + recálculo da gold e do semáforo; executado em 20/12/2026 11:35 |
+| Radar · Cenário A · erro | **ativo** — alerta de falha; *error workflow* do A completo e do diário (registra em `bronze.execucao`) |
 | Radar · Cenário B | **inativo** — demonstração e comparação, roda manual |
 | Radar · Cenário B · grava resposta | publicado (chamado só pelo cenário B); reimportar a versão com renovação de trava (v0.15) |
 | Radar · Cenário B · erro | publicado (*error workflow* do cenário B); reimportar a versão com notificação (v0.15) |

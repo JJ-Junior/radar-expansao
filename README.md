@@ -30,14 +30,15 @@ pela renda):
 
 | # | Cidade | Nota (0–100) | Por quê (pontos fortes) |
 |---|---|---|---|
-| 1 | **Recife (PE)** | 81,0 | tamanho de mercado e poder de compra |
-| 2 | **Rio de Janeiro (RJ)** | 79,6 | tamanho de mercado e mercado formal |
-| 3 | **Cuiabá (MT)** | 76,8 | poder de compra e tamanho de mercado |
-| 4 | **Itajaí (SC)** | 76,5 | crescimento e poder de compra |
-| 5 | **Santana de Parnaíba (SP)** | 75,4 | poder de compra e mercado formal |
+| 1 | **Recife (PE)** | 80,97 | tamanho de mercado e poder de compra |
+| 2 | **Rio de Janeiro (RJ)** | 79,58 | tamanho de mercado e mercado formal |
+| 3 | **Cuiabá (MT)** | 76,84 | poder de compra e tamanho de mercado |
+| 4 | **Itajaí (SC)** | 76,49 | crescimento e poder de compra |
+| 5 | **Santana de Parnaíba (SP)** (7ª no ranking geral) | 75,42 | poder de compra e mercado formal |
 
-**Momento econômico: ESPERAR** (pontuação −1). Juros verdes (Selic em queda de 1,25 p.p. em 12 meses), inflação vermelha
-(IPCA de 4,82% em 12 meses até novembro, acima do teto de 4,5%) e câmbio vermelho (dólar em alta, com alerta de curto prazo). Na prática:
+**Momento econômico: ESPERAR** (pontuação −1). Juros **verde** (meta da Selic de 13,75% em 20/12/2026, queda de
+1,25 p.p. em 12 meses), inflação **vermelho** (IPCA de 4,82% em 12 meses até 11/2026, acima do teto de 4,5%) e câmbio
+**vermelho** (dólar de R$ 5,68 em 18/12/2026, em alta, com alerta de curto prazo). Na prática:
 preparar as 5 praças agora e assinar contratos quando o semáforo virar. O ranking completo, a ficha de cada cidade e as
 regras ficam no dashboard; os números exatos de hoje estão sempre lá.
 
@@ -110,13 +111,15 @@ Endpoints, modelo de cada tabela, regras de transformação e os dois cenários 
 
 ### 3.1 As três camadas, populadas
 
-| Camada | O que guarda | Tabelas (linhas na exportação de 28/11/2026) |
+| Camada | O que guarda | Tabelas (linhas na carga de 20/12/2026, 11:36) |
 |---|---|---|
-| **bronze** — o cofre | a resposta da API **exatamente como veio** (`payload` jsonb + texto original), com fonte, endpoint, parâmetros, URL, lote, data/hora e hash. Só recebe `INSERT` | `api_resposta` (443), `execucao` (93), `trava_carga` (1) |
-| **silver** — o que o negócio entende | JSON "achatado" em localidade + período + valor, tipos convertidos, `"-"`/`"..."`/`"X"` → nulo **com flag do motivo**, sem duplicatas, códigos padronizados; **toda linha guarda o `bronze_id`** | `dim_regiao` (5), `dim_uf` (27), `dim_municipio` (5.571), `dim_calendario` (11.322), `dim_indicador` (19), `fato_indicador_municipal` (969.202), `fato_indicador_macro` (7.642) |
-| **gold** — pronta para consumo | uma tabela por pergunta do `prd.md`, recalculada inteira a cada carga, com testes de qualidade no banco | `indicadores_municipio` (5.571), `ranking_expansao` (687), `ranking_criterio` (7), `parametro_ranking` (10), `contexto_macro` (143), `momento_expansao` (69), `momento_atual` (1) |
+| **bronze** — o cofre | a resposta da API **exatamente como veio** (`payload` jsonb + texto original), com fonte, endpoint, parâmetros, URL, lote, data/hora e hash. Só recebe `INSERT` | `api_resposta` (459), `execucao` (195), `trava_carga` (1) |
+| **silver** — o que o negócio entende | JSON "achatado" em localidade + período + valor, tipos convertidos, `"-"`/`"..."`/`"X"` → nulo **com flag do motivo**, sem duplicatas, códigos padronizados; **toda linha guarda o `bronze_id`** | `dim_regiao` (5), `dim_uf` (27), `dim_municipio` (5.571), `dim_calendario` (11.322), `dim_indicador` (19), `fato_indicador_municipal` (969.202), `fato_indicador_macro` (7.682) |
+| **gold** — pronta para consumo | uma tabela por pergunta do `prd.md`, recalculada inteira a cada carga, com testes de qualidade no banco | `indicadores_municipio` (5.571), `ranking_expansao` (687), `ranking_criterio` (7), `parametro_ranking` (10), `contexto_macro` (144), `momento_expansao` (70), `momento_atual` (1) |
 
 ![Contagem de linhas das três camadas, na página "Como o ranking é calculado"](docs/img/dashboard-camadas-bronze-silver-gold.png)
+
+*O print é anterior à carga de 20/12; as contagens da tabela acima são as de depois da carga.*
 
 ### 3.2 Dicionário da gold (contrato de leitura)
 
@@ -205,37 +208,79 @@ cidades, frases e veredito da gold. Os mesmos JSONs são a cópia de contingênc
 
 ## 5. Automação com n8n
 
-O n8n mantém o Radar atualizado sem ninguém mexer. Workflows exportados **sem credenciais** em [`n8n/`](n8n/README.md).
+O n8n mantém o Radar atualizado sem ninguém mexer. Workflows exportados do servidor **sem credenciais** em
+[`n8n/`](n8n/README.md). Agenda ativa, no fuso America/Sao_Paulo:
 
-| Workflow | Agenda | O que faz |
+| Workflow | Agenda | O que atualiza |
 |---|---|---|
-| **Radar · Cenário A** (rotina oficial) | segunda, quarta e sexta 06:00 | chama o container de ETL ([`n8n/disparador/`](n8n/disparador/)), que roda a carga incremental em Python (compara o último período salvo com o que a API tem e busca só o novo) e depois silver → gold com os testes; o n8n acompanha o job e registra o resultado |
-| **Radar · Cenário A · diário** | todo dia 05:00 | só BCB (Selic, dólar e IPCA mensal) + transformação completa: a gold e o semáforo são recalculados todo dia, e o semáforo nunca fica mais de 1 dia atrasado |
-| **Radar · Cenário A · erro** (alerta de falha, ativo) | quando um A falha | é o *error workflow* dos dois A: registra a falha em `bronze.execucao` e dispara o alerta |
+| **Radar · Cenário A · diário** | todo dia 05:00 | só o BCB (Selic, dólar e IPCA mensal) + silver + gold + semáforo (~25 s): o semáforo nunca fica mais de 1 dia atrasado |
+| **Radar · Cenário A** (carga completa) | segunda, quarta e sexta 06:00 | chama o container de ETL ([`n8n/disparador/`](n8n/disparador/)), que roda a carga incremental em Python do IBGE e do BCB (compara o último período salvo com o que a API tem e busca só o novo) e depois silver → gold com os testes; disparo assíncrono (202 + `job_id`, consulta a cada 30 s) |
+| **Radar · Cenário A · erro** (alerta de falha, ativo) | quando um dos dois falha | *error workflow*: registra a falha em `bronze.execucao` (`recurso = 'alerta_falha'`) e avisa num webhook, se houver canal configurado no n8n |
 | **Radar · Cenário B** (demonstração) | manual | o próprio n8n chama IBGE e BCB nó a nó e grava na mesma bronze (`origem_carga = 'n8n'`), com a mesma trava e a mesma transformação |
 
-Os dois cenários gravam na **mesma bronze** com a mesma trava contra execução simultânea (`bronze.trava_carga`, renovada por
-heartbeat) e a mesma transformação; a silver não duplica fatos quando as duas origens trazem o mesmo dado. Comparação
-completa (lotes, erros, prós e contras) em [`spec.md`](spec.md#8-ingestão-e-automação-dois-cenários) §8.
+**Os jobs não se sobrepõem:** rodam em horários diferentes (o diário leva menos de 1 minuto) e usam a mesma trava de
+carga do banco (`bronze.trava_carga`, renovada a cada 60 s); se dois coincidirem, o segundo registra `ignorada_trava` e
+termina sem chamar as APIs. Os dois cenários gravam na **mesma bronze** e passam pela mesma transformação; a silver não
+duplica fatos quando as duas origens trazem o mesmo dado. Comparação completa em
+[`spec.md`](spec.md#8-ingestão-e-automação-dois-cenários) §8.
 
-**Execuções validadas no servidor do projeto:**
+### 5.1 Execução de ponta a ponta (servidor do projeto, 20/12/2026)
+
+![Radar · Cenário A executado de ponta a ponta, todos os nós do caminho de sucesso em verde](docs/img/n8n/01-cenario-a-execucao-ponta-a-ponta-sucesso.jpg)
+
+*Radar · Cenário A em 20/12/2026 às 11:32: gatilho → saúde do container → disparo (202) → consulta do job → resultado → resumo.*
+
+| Gatilho: segunda, quarta e sexta, 06:00 | `GET /saude`: container livre, commit `4849fdb` (main) |
+|---|---|
+| ![Gatilho do cenário A](docs/img/n8n/02-no-gatilho-seg-qua-sex-06h.jpg) | ![Saúde do container de ETL](docs/img/n8n/03-no-saude-radar-etl-livre.jpg) |
+| **`POST /rodar/cenario-a` com a credencial *Header Auth* (só o nome aparece): job aceito com `job_id`** | **Resultado do job assíncrono: HTTP 200 e o resumo por recurso da bronze** |
+| ![Disparo do cenário A](docs/img/n8n/04-no-dispara-cenario-a-202-job-id.jpg) | ![Resultado do job](docs/img/n8n/05-no-resultado-do-job-200.jpg) |
+| **Resumo: `sucesso`, `com_novidade`, 14 recursos, 2 respostas novas; carga 3,9 s e silver + gold 20,2 s** | **Radar · Cenário A · diário às 11:35, todos os nós em verde** |
+| ![Resumo do sucesso](docs/img/n8n/06-no-resumo-do-sucesso-silver-gold.jpg) | ![Execução do job diário](docs/img/n8n/07-cenario-a-diario-execucao-sucesso.jpg) |
+| **Resumo do diário: 3 séries do BCB `sem_novidade` (já atualizadas às 11:32), silver e gold recalculadas** | **Alerta de falha: registra em `bronze.execucao` e notifica, se houver canal** |
+| ![Resumo do job diário](docs/img/n8n/08-cenario-a-diario-resumo-bcb-silver-gold.jpg) | ![Workflow de alerta de falha](docs/img/n8n/09-cenario-a-erro-alerta-de-falha.jpg) |
+
+![Lista de execuções do n8n](docs/img/n8n/10-lista-de-execucoes.jpg)
+
+*Lista de execuções: o diário (11:35) e o Cenário A (11:32) com sucesso; a versão anterior, síncrona, com sucesso às
+11:19. A linha de erro é a execução **automática** de segunda 14/12 às 06:00: o BCB respondeu HTTP 503 nas séries do dólar
+(10813) e do IPCA (433). O fluxo registrou a falha em `bronze.execucao`, a gold anterior foi mantida e a carga seguinte
+trouxe os dados que faltavam.*
+
+### 5.2 Busca só o que é novo: o banco antes e depois
+
+Retrato do banco antes (11:15) e depois (11:36) das cargas de 20/12/2026. O IBGE não tinha publicação nova, e a carga
+**não baixou de novo** nenhum dado municipal; do BCB vieram só os dias que faltavam.
+
+| Tabela | Antes (11:15) | Depois (11:36) | O que mudou |
+|---|---|---|---|
+| `bronze.api_resposta` | 454 | **459** | +5 respostas novas das APIs (3 na carga das 11:19, 2 na das 11:32) |
+| `bronze.execucao` | 164 | **195** | +31 registros (14 + 14 recursos das duas cargas completas, 3 do diário) |
+| `silver.fato_indicador_macro` | 7.656 | **7.682** | +26 observações do BCB |
+| `silver.fato_indicador_municipal` | 969.202 | 969.202 | IBGE sem publicação nova (`sem_novidade`) |
+| `gold.ranking_expansao` | 687 (calculada em 07/12 06:00) | 687 (calculada em **20/12 11:35**) | 687 municípios com 50 mil habitantes ou mais |
+| `gold.momento_expansao` | 69 | **70** | um mês a mais na linha do tempo do semáforo |
+
+| Referência do semáforo | Antes | Depois |
+|---|---|---|
+| Selic (meta) | 07/12/2026 | **20/12/2026** (13,75%) |
+| Dólar (PTAX venda) | 04/12/2026 | **18/12/2026** (R$ 5,68; último fechamento antes do fim de semana) |
+| IPCA | 10/2026 | **11/2026** (último mês publicado) |
+
+Depois da carga: testes de qualidade **gold 31/31** e **silver 14/14** aprovados.
+
+### 5.3 Prova de que roda sozinho
+
+O n8n guarda o histórico de execuções por 7 dias; as rodadas agendadas mais antigas estão em `bronze.execucao`, onde
+`disparado_por = 'agenda_n8n'` marca o que o n8n disparou.
 
 | Execução | Resultado |
 |---|---|
 | Cenário B, 1ª carga pelo n8n (27/11/2026) | sucesso: 14 recursos, 368 chamadas, 0 erro, transformação ok, trava solta (3 min 48 s); ranking e semáforo iguais aos do A |
-| Cenário A agendado, segunda 30/11/2026 06:00 | rodou sozinho; gold recalculada às 06:00:41 |
-| Cenário A agendado, segunda 07/12/2026 06:00 | rodou sozinho; gold recalculada às 06:00 (data de cálculo mostrada no dashboard) |
-| Cenário A com a versão da entrega (commit `4849fdb`), 20/12/2026 11:32 | sucesso: 202 + `job_id`, resultado 200 pelo polling; 14 recursos, 2 respostas novas, carga 3,9 s + silver/gold 20,2 s |
-
-**Prints da execução de ponta a ponta (servidor do projeto, 20/12/2026):**
-
-![Workflow Radar · Cenário A executado de ponta a ponta, todos os nós em verde](docs/img/n8n-01-cenario-a-ponta-a-ponta.jpg)
-
-| Gatilho: segunda, quarta e sexta 06:00 | Disparo assíncrono: 202 + `job_id` |
-|---|---|
-| ![Gatilho do cenário A](docs/img/n8n-02-gatilho-seg-qua-sex-06h.jpg) | ![Nó que dispara o cenário A](docs/img/n8n-03-disparo-202-job-id.jpg) |
-| **Resultado do job pelo polling: 200** | **Resumo: carga + silver/gold com sucesso** |
-| ![Resultado do job](docs/img/n8n-04-resultado-do-job-200.jpg) | ![Resumo do sucesso](docs/img/n8n-05-resumo-do-sucesso.jpg) |
+| Cenário A agendado, segunda 30/11/2026 06:00 | sucesso (2 respostas novas do BCB) |
+| Cenário A agendado, segunda 07/12/2026 06:00 | sucesso (2 respostas novas do BCB) |
+| Cenário A agendado, segunda 14/12/2026 06:00 | **erro registrado**: BCB com HTTP 503 no dólar e no IPCA; a gold anterior foi mantida |
+| Cenário A e diário com a versão da entrega, 20/12/2026 11:32 e 11:35 | sucesso (seção 5.1) |
 
 ## 6. Como rodar o projeto
 
