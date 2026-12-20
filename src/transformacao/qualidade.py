@@ -14,7 +14,7 @@
 #
 # OBJETIVO: validar schema, nulos, unicidade e intervalos das tabelas gold e
 #           gerar um relatorio JSON reproduzivel da qualidade da exportacao.
-# ENTRADA:  DataFrames da camada gold ou copia colunar em src/app/dados_snapshot/
+# ENTRADA:  DataFrames da camada gold ou copia colunar em site/dados/
 # SAIDA:    relatorio JSON em output/qualidade.json
 #
 # =============================================================================
@@ -36,12 +36,12 @@
 #                                 antigas continuam validas sem elas
 #
 # INSTALACAO: pip install -r requirements.txt
-# COMO RODAR: python -m src.transformacao.qualidade --snapshot-dir src/app/dados_snapshot
+# COMO RODAR: python -m src.transformacao.qualidade --snapshot-dir site/dados
 #
 # =============================================================================
 
 # ============================== CONFIG ==============================
-PASTA_SNAPSHOT_PADRAO = "src/app/dados_snapshot"
+PASTA_SNAPSHOT_PADRAO = "site/dados"
 PASTA_SAIDA_PADRAO = "output"
 ARQUIVO_RELATORIO_PADRAO = "qualidade.json"
 LIMITE_NULOS_PADRAO = 1.0

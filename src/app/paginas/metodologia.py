@@ -16,7 +16,7 @@
 #           sentido, fontes, regras de calculo e da lista recomendada, regras do
 #           semaforo e o caminho do dado (bronze -> silver -> gold).
 # ENTRADA:  gold.ranking_criterio, gold.parametro_ranking e a contagem de linhas
-#           da ultima exportacao (src/app/dados_snapshot/meta.json)
+#           da ultima exportacao (site/dados/meta.json)
 # SAIDA:    pagina web; nao grava nada
 #
 # =============================================================================

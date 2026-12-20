@@ -9,15 +9,16 @@
 # +======================================================================================+
 #
 # =============================================================================
-# RADAR DE EXPANSAO - ETAPA 7: COPIA DE CONTINGENCIA DO DASHBOARD
+# RADAR DE EXPANSAO - ETAPA 7: DADOS DO SITE DE APOIO E COPIA DO DASHBOARD
 # =============================================================================
 #
-# OBJETIVO: gerar a copia de contingencia que o dashboard le quando a API da
-#           gold nao responde (contrato em src/app/dados_snapshot/README.md).
+# OBJETIVO: gerar os JSON que o site de apoio le e que o dashboard usa como
+#           copia de contingencia quando a API da gold nao responde
+#           (contrato em site/dados/README.md).
 # ENTRADA:  tabelas gold.* do Supabase autohospedado via Docker (conexao pelo
 #           .env, incluindo DB_SSLMODE) + contagem de linhas das camadas
 #           bronze, silver e gold
-# SAIDA:    src/app/dados_snapshot/*.json, output/qualidade.json e
+# SAIDA:    site/dados/*.json, site/img/previa.jpg, output/qualidade.json e
 #           output/parquet/ (substitui os arquivos a cada execucao)
 #
 # =============================================================================
@@ -37,17 +38,18 @@
 #                                 JSON nao conhece; vira numero comum antes
 #   4. information_schema      -> catalogo do Postgres para listar as tabelas de
 #                                 cada camada e contar as linhas
-#   5. copia sem credencial    -> o dashboard abre mesmo sem segredo; nenhuma
-#                                 credencial do banco vai para os arquivos
+#   5. site estatico           -> o navegador le arquivos prontos e o dashboard
+#                                 abre mesmo sem segredo; nenhuma credencial do
+#                                 banco vai para os arquivos
 #
 # INSTALACAO: pip install -r requirements.txt
-# COMO RODAR: python -m src.app.exportar_snapshot
+# COMO RODAR: python -m src.exportacao.exportar_site
 #
 # =============================================================================
 
 # ============================== CONFIG ==============================
 SCHEMA_GOLD = "gold"
-TABELAS = [                   # arquivo dados_snapshot/<tabela>.json  <-  gold.<tabela>
+TABELAS = [                   # arquivo site/dados/<tabela>.json  <-  gold.<tabela>
     "indicadores_municipio",
     "ranking_expansao",
     "ranking_criterio",
@@ -87,7 +89,7 @@ import pandas as pd
 from src.transformacao.qualidade import escrever_relatorio, validar_gold
 
 RAIZ = Path(__file__).resolve().parents[2]
-PASTA_SAIDA = Path(__file__).resolve().parent / "dados_snapshot"
+PASTA_SAIDA = RAIZ / "site" / "dados"
 PASTA_PARQUET = RAIZ / PASTA_PARQUET_RELATIVA
 ARQUIVO_QUALIDADE = RAIZ / ARQUIVO_QUALIDADE_RELATIVO
 
@@ -196,7 +198,7 @@ def preparar(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def gravar_tabela(nome: str, df: pd.DataFrame, gerado_em: str) -> int:
-    """Grava dados_snapshot/<nome>.json no formato colunar do contrato; devolve o numero de linhas."""
+    """Grava site/dados/<nome>.json no formato colunar do contrato; devolve o numero de linhas."""
     dividido = json.loads(preparar(df).to_json(orient="split", index=False, double_precision=CASAS_DECIMAIS,
                                                force_ascii=False))
     conteudo = {"tabela": f"{SCHEMA_GOLD}.{nome}", "gerado_em": gerado_em, "colunas": dividido["columns"]}
@@ -267,7 +269,7 @@ def conferir(tabelas: dict[str, pd.DataFrame]) -> None:
 
 
 def main() -> None:
-    print("Exportando a copia de contingencia a partir da camada gold ...")
+    print("Exportando os dados do site (e da copia do dashboard) a partir da camada gold ...")
     dados = ler_gold()
     relatorio = validar_gold(dados["tabelas"])
     escrever_relatorio(relatorio, ARQUIVO_QUALIDADE)
@@ -293,8 +295,14 @@ def main() -> None:
         "parquet": parquet,
     }
     (PASTA_SAIDA / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print("  src/app/dados_snapshot/meta.json")
+    print("  site/dados/meta.json")
 
+    # a imagem de previa do link (site/img/previa.jpg) mostra o momento e as recomendadas: refaz junto
+    from src.exportacao.gerar_previa import gerar as gerar_previa
+    try:
+        gerar_previa()
+    except Exception as erro:  # sem navegador na maquina: os dados ficam prontos mesmo assim
+        print(f"  aviso: previa do link nao foi gerada ({erro}); rode python -m src.exportacao.gerar_previa depois")
     print("Pronto.")
 
 

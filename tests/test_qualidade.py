@@ -14,7 +14,7 @@
 #
 # OBJETIVO: garantir que o contrato de dados detecta nulos, duplicidades e
 #           valores fora do intervalo antes da publicacao.
-# ENTRADA:  DataFrames pequenos e copia versionada em src/app/dados_snapshot/
+# ENTRADA:  DataFrames pequenos e copia versionada em site/dados/
 # SAIDA:    falha do pytest quando uma regra de qualidade deixa de funcionar
 #
 # NOVIDADES DESTA ETAPA:
@@ -59,5 +59,5 @@ def test_detecta_valor_fora_do_intervalo() -> None:
 
 def test_snapshots_versionados_atendem_ao_contrato() -> None:
     """Confere o contrato dos snapshots gold mantidos pelo projeto."""
-    relatorio = validar_pasta_snapshot(Path("src/app/dados_snapshot"))
+    relatorio = validar_pasta_snapshot(Path("site/dados"))
     assert relatorio["status"] == "aprovado", relatorio

@@ -16,7 +16,7 @@
 #           unidades recomendadas com o porque (P8), mapa do universo e numeros
 #           de contexto.
 # ENTRADA:  gold.momento_expansao, gold.ranking_expansao, gold.parametro_ranking
-#           e o centro de cada municipio (src/app/dados_snapshot/territorio.json)
+#           e o centro de cada municipio (site/dados/territorio.json)
 # SAIDA:    pagina web; nao grava nada
 #
 # =============================================================================

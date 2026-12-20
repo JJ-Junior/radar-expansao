@@ -1,6 +1,6 @@
 # Qualidade a cada push e pull request: segredos, lint, testes e contrato da gold.
 # Nao precisa de banco nem de chaves: os testes usam a copia de contingencia
-# versionada em src/app/dados_snapshot/.
+# versionada em site/dados/.
 name: qualidade e seguranca
 
 on:
@@ -35,6 +35,6 @@ jobs:
       - name: Testes automatizados
         run: python -m pytest -q tests
       - name: Contrato de qualidade da gold (copia de contingencia)
-        run: python -m src.transformacao.qualidade --snapshot-dir src/app/dados_snapshot --output output/qualidade-ci.json
+        run: python -m src.transformacao.qualidade --snapshot-dir site/dados --output output/qualidade-ci.json
       - name: Compilar Python
         run: python -m compileall -q src n8n/disparador

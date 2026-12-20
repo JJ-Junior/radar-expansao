@@ -33,7 +33,7 @@ from pathlib import Path
 import pandas as pd
 import pyarrow.parquet as parquet
 
-import src.app.exportar_snapshot as exportador
+import src.exportacao.exportar_site as exportador
 
 
 def test_exporta_parquet_snappy_particionado(tmp_path: Path, monkeypatch) -> None:

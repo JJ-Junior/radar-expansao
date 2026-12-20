@@ -132,7 +132,7 @@ def main() -> int:
         if argumentos.sem_testes_sql:
             argumentos_transformacao.append("--sem-testes")
         executar_etapa("transformacao", _comando("src.transformacao.executar", argumentos_transformacao), relatorio, destino)
-        executar_etapa("exportacao_e_qualidade", _comando("src.app.exportar_snapshot"), relatorio, destino)
+        executar_etapa("exportacao_e_qualidade", _comando("src.exportacao.exportar_site"), relatorio, destino)
     except (OSError, RuntimeError) as erro:
         relatorio["status"] = "reprovado"
         relatorio["erro"] = str(erro)

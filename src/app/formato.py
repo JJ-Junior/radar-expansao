@@ -92,7 +92,7 @@ COMPONENTES = {
 }
 
 # O que compoe a nota: textos curtos de cada criterio do ranking. Anos entre chaves
-# vem de src/app/dados_snapshot/meta.json ("periodos").
+# vem de site/dados/meta.json ("periodos").
 TEXTO_CURTO_CRITERIO = {
     "mercado": "População: mais moradores, mais clientes possíveis",
     "poder_compra": "Renda por pessoa: quem pode pagar mensalidade",

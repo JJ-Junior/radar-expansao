@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Radar de Expansão · Onde e quando abrir as próximas academias</title>
+  <meta name="description" content="Ranking de 687 cidades brasileiras com dados oficiais do IBGE e do Banco Central para escolher onde e quando uma rede de academias deve abrir as próximas 5 unidades.">
+  <!-- prévia ao compartilhar o link (imagem gerada por src/exportacao/gerar_previa.py com os dados reais; o exportar_site.py a refaz) -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Radar de Expansão · Squad DROP Database">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:url" content="https://radar-expansao.lovelearning.com.br/">
+  <meta property="og:title" content="Radar de Expansão · Onde e quando abrir as próximas academias">
+  <meta property="og:description" content="As 5 cidades para as próximas academias da rede e se é hora de abrir, com dados oficiais do IBGE e do Banco Central.">
+  <meta property="og:image" content="https://radar-expansao.lovelearning.com.br/img/previa.jpg">
+  <meta property="og:image:secure_url" content="https://radar-expansao.lovelearning.com.br/img/previa.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Radar de Expansão: momento econômico e as 5 cidades recomendadas para abrir uma academia">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Radar de Expansão · Onde e quando abrir as próximas academias">
+  <meta name="twitter:description" content="As 5 cidades para as próximas academias da rede e se é hora de abrir, com dados oficiais do IBGE e do Banco Central.">
+  <meta name="twitter:image" content="https://radar-expansao.lovelearning.com.br/img/previa.jpg">
+  <meta name="twitter:image:alt" content="Radar de Expansão: momento econômico e as 5 cidades recomendadas para abrir uma academia">
+  <link rel="canonical" href="https://radar-expansao.lovelearning.com.br/">
+  <meta name="theme-color" content="#0b0d0f">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com;">
+  <!-- static/cloudflareinsights.com: estatística de visitas que a CDN do site injeta na página (sem cookie) -->
+  <link rel="icon" href="img/radar.svg" type="image/svg+xml">
+  <script>
+    document.documentElement.classList.add("js");
+    // Endereços do site anterior: a ficha (?municipio=<código IBGE>) e o simulador (?centro=&raio=) agora estão no dashboard
+    (function () {
+      var p = new URLSearchParams(location.search), d = "https://radar-expansao.streamlit.app";
+      var m = p.get("municipio");
+      if (m && /^\d{7}$/.test(m)) location.replace(d + "/municipio?municipio=" + m);
+      else if (p.has("centro")) location.replace(d + "/simulador");
+    })();
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=Archivo:wght@400;500;600&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Versão dos arquivos (cache-busting): no servidor, o atualizar.sh troca __VERSAO__ pelo hash do commit
+       em todo este arquivo. Módulo novo em js/ precisa entrar no importmap abaixo. -->
+  <meta name="radar-versao" content="__VERSAO__">
+  <link rel="stylesheet" href="css/estilo.css?v=__VERSAO__">
+  <link rel="preload" as="image" href="img/brasil-noite.jpg">
+  <script type="importmap">
+  {
+    "imports": {
+      "./js/cidades.js": "./js/cidades.js?v=__VERSAO__",
+      "./js/dados.js": "./js/dados.js?v=__VERSAO__",
+      "./js/formato.js": "./js/formato.js?v=__VERSAO__",
+      "./js/mapa.js": "./js/mapa.js?v=__VERSAO__",
+      "./js/movimento.js": "./js/movimento.js?v=__VERSAO__",
+      "./js/pitch.js": "./js/pitch.js?v=__VERSAO__",
+      "./js/sinais.js": "./js/sinais.js?v=__VERSAO__"
+    }
+  }
+  </script>
+  <script type="module" src="js/main.js?v=__VERSAO__"></script>
+</head>
+<body>
+  <a class="pular" href="#onde">Pular para as 5 cidades</a>
+  <svg class="granulado" aria-hidden="true"><filter id="grao"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(#grao)"/></svg>
+
+  <!-- 1 · MENU -->
+  <header class="topo" id="topo">
+    <div class="wrap topo__linha">
+      <a class="marca" href="#inicio" aria-label="Radar de Expansão, voltar ao início">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0d1013"/><g fill="none" stroke="#c4f03b" stroke-width="2" stroke-linecap="round"><path d="M16 26a10 10 0 1 1 10-10" opacity=".45"/><path d="M16 21a5 5 0 1 1 5-5" opacity=".75"/><path d="M16 16 24 8"/></g><circle cx="16" cy="16" r="2.2" fill="#c4f03b"/><circle cx="23.5" cy="20.5" r="1.8" fill="#f1f0ec"/></svg>
+        <span>Radar <b>de Expansão</b></span>
+      </a>
+      <nav class="topo__menu mono" id="menu" aria-label="Seções">
+        <a href="#quando">Quando</a>
+        <a href="#onde">Onde</a>
+        <a href="#metodo">Método</a>
+        <a class="topo__menu-dash" href="https://radar-expansao.streamlit.app" target="_blank" rel="noopener">Abrir dashboard ↗</a>
+      </nav>
+      <div class="topo__direita">
+        <span class="leitura mono" data-campo="leitura" aria-live="polite"></span>
+        <a class="botao botao--limao topo__dash" href="https://radar-expansao.streamlit.app" target="_blank" rel="noopener">Abrir dashboard ↗</a>
+        <button class="topo__abrir" type="button" aria-controls="menu" aria-expanded="false" aria-label="Abrir o menu">
+          <span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- 2 · HERO: a resposta -->
+    <section class="secao hero" id="inicio" aria-labelledby="hero-titulo">
+      <div class="hero__brilho" aria-hidden="true"></div>
+      <div class="wrap hero__palco">
+        <div class="hero__texto">
+          <p class="rotulo" data-campo="hero-rotulo">Radar de Expansão · rede de academias</p>
+          <h1 id="hero-titulo" class="hero__titulo"><span>Já sabemos onde abrir.</span> <span data-campo="hero-titulo-2"></span></h1>
+          <p class="hero__sub">O Radar avaliou as <span data-campo="universo"></span> cidades brasileiras com 50 mil habitantes ou mais e escolheu as 5 melhores para a rede abrir as próximas academias. Juros, inflação e dólar dizem quando.</p>
+          <p class="selo mono" data-campo="selo"></p>
+          <div class="hero__acoes">
+            <a class="botao botao--limao" href="#onde">Ver por que estas 5</a>
+            <a class="botao" href="#quando" data-campo="botao-quando">Por que esperar?</a>
+          </div>
+        </div>
+
+        <!-- foto do Brasil à noite (NASA) e, por cima, a camada de dados desenhada pelo mapa.js na mesma projeção -->
+        <div class="mapa" id="mapa">
+          <img class="mapa__foto" src="img/brasil-noite.jpg" alt="" width="1080" height="1111" fetchpriority="high">
+          <div class="radar" aria-hidden="true">
+            <i style="--d:31%"></i><i style="--d:55%"></i><i style="--d:78%"></i><i class="radar__borda" style="--d:98%"></i>
+            <div class="radar__varredura"></div>
+          </div>
+          <svg class="mapa__dados" id="mapa-dados" viewBox="0 0 1080 1111" role="img" aria-label="Mapa do Brasil com as 5 cidades recomendadas"></svg>
+        </div>
+
+        <div class="lista vidro" aria-labelledby="lista-titulo">
+          <div class="lista__topo mono"><span id="lista-titulo">As 5 cidades</span><span>Nota de 0 a 100</span></div>
+          <ol class="lista__cidades" data-campo="lista"></ol>
+        </div>
+
+        <div class="trilho mono" aria-hidden="true">
+          <span data-campo="trilho-universo"></span>
+          <svg class="batimento batimento--trilho" viewBox="0 0 1000 26" preserveAspectRatio="none">
+            <path class="batimento__base" d="M0 13H90l8 0 5-3 5 8 5-14 5 11 5-2h157l8 0 5-3 5 8 5-14 5 11 5-2h157l8 0 5-3 5 8 5-14 5 11 5-2h157l8 0 5-3 5 8 5-14 5 11 5-2h157l8 0 5-3 5 8 5-14 5 11 5-2h117"/>
+            <path class="batimento__pulso" pathLength="1" d="M0 13H90l8 0 5-3 5 8 5-14 5 11 5-2h157l8 0 5-3 5 8 5-14 5 11 5-2h157l8 0 5-3 5 8 5-14 5 11 5-2h157l8 0 5-3 5 8 5-14 5 11 5-2h157l8 0 5-3 5 8 5-14 5 11 5-2h117"/>
+          </svg>
+          <span data-campo="trilho-escolhidas"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3 · QUANDO: o momento econômico -->
+    <section class="secao quando" id="quando" aria-labelledby="quando-titulo">
+      <div class="quando__foto" aria-hidden="true"></div>
+      <div class="wrap">
+        <div class="quando__cabeca">
+          <p class="rotulo surge">Quando abrir</p>
+          <h2 id="quando-titulo" class="surge" data-campo="quando-titulo"></h2>
+          <p class="surge">Academia é o primeiro gasto que o aluno corta quando o orçamento aperta. Por isso o momento pesa tanto quanto a cidade. O Radar olha três sinais da economia e diz se é hora de abrir ou de esperar.</p>
+        </div>
+        <div class="veredito surge">
+          <p class="veredito__palavra"><span data-campo="veredito"></span><i class="estado" data-campo="veredito-estado"></i></p>
+          <svg class="batimento batimento--sinais" viewBox="0 0 760 54" aria-hidden="true" data-campo="batimentos"></svg>
+          <p class="mono veredito__conta" data-campo="favoraveis"></p>
+        </div>
+        <div class="mostradores" data-campo="mostradores"></div>
+        <div class="vira surge">
+          <span class="mono">O que muda o jogo</span>
+          <p data-campo="vira"></p>
+        </div>
+        <div class="quando__rodape mono surge">
+          <span data-campo="quando-fontes"></span>
+          <a href="https://radar-expansao.streamlit.app/contexto_macro" target="_blank" rel="noopener">Ver o histórico mês a mês no dashboard →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 · ONDE: as 5 cidades -->
+    <section class="secao onde" id="onde" aria-labelledby="onde-titulo">
+      <div class="wrap">
+        <p class="rotulo surge">Onde abrir</p>
+        <h2 id="onde-titulo" class="surge">As 5 cidades para as próximas unidades.</h2>
+        <p class="onde__intro surge">São as mais bem colocadas entre <span data-campo="universo"></span> cidades, com duas regras a mais: renda na metade de cima das cidades avaliadas (sem renda, população não vira matrícula) e no máximo uma cidade por região, para as unidades não disputarem o mesmo público.</p>
+        <ol class="colunas" data-campo="colunas"></ol>
+      </div>
+    </section>
+
+    <!-- 5 · POR QUE NÃO AS ÓBVIAS (some se nenhuma cidade foi pulada) -->
+    <section class="secao fora" id="fora" aria-labelledby="fora-titulo" hidden>
+      <div class="wrap">
+        <p class="rotulo surge">O que ficou de fora</p>
+        <h2 id="fora-titulo" class="surge" data-campo="fora-titulo"></h2>
+        <p class="fora__intro surge" data-campo="fora-texto"></p>
+        <div class="faixa surge" data-campo="faixa"></div>
+        <p class="fora__nota mono">O ranking completo não muda: as regras valem só para escolher as 5.</p>
+      </div>
+    </section>
+
+    <!-- 6 · MÉTODO -->
+    <section class="secao metodo" id="metodo" aria-labelledby="metodo-titulo">
+      <div class="wrap metodo__grade">
+        <div class="metodo__texto">
+          <p class="rotulo surge">Método</p>
+          <h2 id="metodo-titulo" class="surge">Seis critérios, uma nota de 0 a 100.</h2>
+          <p class="surge">O Radar de Expansão ranqueia as cidades brasileiras com 50 mil habitantes ou mais para uma rede de academias decidir onde e quando abrir novas unidades. Cada cidade recebe uma nota em cada critério, comparada com as <span data-campo="universo"></span> cidades avaliadas. A nota final é a média com estes pesos. Todos os dados são oficiais, do IBGE e do Banco Central.</p>
+          <div class="limites surge">
+            <span class="mono">Limites</span>
+            <p>O Radar indica a cidade, não o bairro nem o ponto. Aluguel, fluxo de pessoas e viabilidade de cada unidade ficam para a visita local.</p>
+          </div>
+        </div>
+        <ol class="criterios" data-campo="criterios"></ol>
+      </div>
+    </section>
+
+    <!-- 7 · APROFUNDAR: dashboard -->
+    <section class="secao dash" id="dashboard" aria-labelledby="dash-titulo">
+      <div class="wrap">
+        <div class="dash__texto">
+          <h2 id="dash-titulo" class="surge">Quer ir além das 5?</h2>
+          <p class="surge">No dashboard estão as <span data-campo="universo"></span> cidades, a ficha completa de cada uma, o simulador de região (cidades num raio de X km) e o histórico do momento econômico.</p>
+          <a class="botao botao--escuro surge" href="https://radar-expansao.streamlit.app" target="_blank" rel="noopener">Abrir o dashboard ↗</a>
+        </div>
+      </div>
+      <div class="dash__foto" role="img" aria-label="Atleta levantando uma barra com anilhas sobre o piso verde-limão"></div>
+    </section>
+
+    <!-- 8 · COMO FOI FEITO -->
+    <section class="secao feito" id="bastidores" aria-labelledby="feito-titulo">
+      <div class="wrap">
+        <p class="rotulo surge">Bastidores</p>
+        <h2 id="feito-titulo" class="surge">Do dado público à decisão.</h2>
+        <p class="feito__intro surge">Os dados saem direto das APIs do IBGE e do Banco Central, passam por três camadas de tratamento num banco de dados e viram o ranking. A rotina é automática: toda segunda-feira o n8n dispara a coleta e a camada gold recalcula o ranking e o momento econômico.</p>
+        <div class="fluxo surge">
+          <svg class="batimento batimento--fluxo" viewBox="0 0 220 42" preserveAspectRatio="none" aria-hidden="true">
+            <path class="batimento__base" d="M0 21H83l7-4 9 14 10-28 10 21 9-3h92"/>
+            <path class="batimento__pulso" pathLength="1" d="M0 21H83l7-4 9 14 10-28 10 21 9-3h92"/>
+          </svg>
+          <ol>
+          <li><i class="ponto"></i><span class="mono">01 Coleta</span><h3>Coleta</h3><p>APIs do IBGE e do Banco Central, em Python</p></li>
+          <li><i class="ponto"></i><span class="mono">02 Tratamento</span><h3>Tratamento</h3><p>camadas bronze, silver e gold no Supabase</p></li>
+          <li><i class="ponto"></i><span class="mono">03 Automação</span><h3>Automação</h3><p>n8n agenda e registra cada execução</p></li>
+          <li><i class="ponto"></i><span class="mono">04 Entrega</span><h3>Entrega</h3><p>este site e o dashboard em Streamlit</p></li>
+          </ol>
+        </div>
+        <ul class="feito__numeros mono" data-campo="numeros"></ul>
+        <div class="feito__links mono">
+          <a href="https://github.com/JJ-Junior/radar-expansao" target="_blank" rel="noopener">Ver o repositório no GitHub ↗</a>
+          <button type="button" data-abrir-pitch>Assistir ao pitch (4 min) ▶</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 9 · RODAPÉ -->
+  <footer class="rodape">
+    <div class="wrap">
+      <div class="rodape__topo">
+        <a class="marca marca--grande" href="#inicio">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0d1013"/><g fill="none" stroke="#c4f03b" stroke-width="2" stroke-linecap="round"><path d="M16 26a10 10 0 1 1 10-10" opacity=".45"/><path d="M16 21a5 5 0 1 1 5-5" opacity=".75"/><path d="M16 16 24 8"/></g><circle cx="16" cy="16" r="2.2" fill="#c4f03b"/><circle cx="23.5" cy="20.5" r="1.8" fill="#f1f0ec"/></svg>
+          <span>Radar <b>de Expansão</b></span>
+        </a>
+        <div class="rodape__info">
+          <p>Data Challenger 2 · Pós Tech em Engenharia de Dados &amp; IA · Squad DROP Database #21001</p>
+          <p>Fontes: IBGE (Localidades, Agregados e Malhas) · Banco Central do Brasil (SGS)</p>
+          <p>Site: Rodrigo Vincensi · Imagem do Brasil à noite: NASA Earth Observatory (Black Marble), domínio público</p>
+        </div>
+        <div class="rodape__links mono">
+          <a href="https://radar-expansao.streamlit.app" target="_blank" rel="noopener">Dashboard ↗</a>
+          <a href="https://github.com/JJ-Junior/radar-expansao" target="_blank" rel="noopener">Repositório ↗</a>
+        </div>
+      </div>
+      <p class="rodape__fim mono">© 2026 Radar de Expansão</p>
+    </div>
+  </footer>
+
+  <!-- Pitch em vídeo (abre pelo botão dos bastidores ou pelo endereço #pitch) -->
+  <dialog class="pitch" id="pitch-modal" aria-label="Pitch do Radar de Expansão em vídeo, 4 minutos e 33 segundos">
+    <div class="pitch__caixa">
+      <div class="pitch__topo">
+        <p class="mono">Pitch · O Radar em 4 minutos</p>
+        <button class="pitch__fechar" type="button" data-fechar aria-label="Fechar o vídeo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <video class="pitch__video" id="pitch-video" controls controlslist="nodownload" playsinline preload="none"
+             poster="img/pitch-poster.jpg?v=__VERSAO__" data-src="video/pitch-radar-expansao.mp4?v=__VERSAO__"></video>
+    </div>
+  </dialog>
+
+  <div class="aviso" id="aviso" role="alert" hidden></div>
+  <noscript><p class="aviso">Este site precisa de JavaScript para carregar os dados.</p></noscript>
+</body>
+</html>
