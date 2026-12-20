@@ -37,4 +37,4 @@ jobs:
       - name: Contrato de qualidade da gold (copia de contingencia)
         run: python -m src.transformacao.qualidade --snapshot-dir src/app/dados_snapshot --output output/qualidade-ci.json
       - name: Compilar Python
-        run: python -m compileall --quiet src n8n/disparador
+        run: python -m compileall -q src n8n/disparador
