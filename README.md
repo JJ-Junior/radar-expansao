@@ -184,7 +184,7 @@ priorizar e por quê. Prints do app publicado, lendo a gold ao vivo (20/12/2026)
 | **Simulador de região** | qualquer cidade + raio de 10 a 300 km: ranking local, população projetada e espaço estimado para novas academias | P9 |
 | **Momento econômico** | Selic, IPCA (mês e 12 meses) e dólar no tempo + linha do tempo do semáforo mês a mês | P6, P7 |
 | **Como o ranking é calculado** | critérios, pesos, sentido e fontes lidos da gold, regras do cálculo e do semáforo, e o caminho bronze → silver → gold com a contagem de linhas | P8 |
-| Bairros *(extensão experimental)* | desce da cidade ao bairro quando o módulo de bairros está instalado no banco; sem ele, mostra um aviso (fora do escopo, `spec.md` §12) | — |
+| Bairros *(piloto sob demanda)* | desce da cidade ao bairro (setores do Censo 2022, CNEFE e academias ativas do CNPJ da Receita Federal); é um piloto do próximo passo, calculado fora das camadas oficiais e marcado como tal na página (fora do escopo, `spec.md` §12) | — |
 
 O app só lê e apresenta: ranking, notas, lista recomendada e semáforo vêm prontos da gold; só a distância do simulador
 (haversine) é calculada no app. Leitura pela API REST com cache de 10 minutos ([`src/app/dados.py`](src/app/dados.py)).
@@ -228,14 +228,16 @@ duplica fatos quando as duas origens trazem o mesmo dado. Comparação completa 
 
 ![Radar · Cenário A executado de ponta a ponta, todos os nós do caminho de sucesso em verde](docs/img/n8n/01-cenario-a-execucao-ponta-a-ponta-sucesso.jpg)
 
-*Radar · Cenário A em 20/12/2026 às 11:32: gatilho → saúde do container → disparo (202) → consulta do job → resultado → resumo.*
+*Radar · Cenário A em 20/12/2026 às 11:32, **execução manual de demonstração** (botão *Execute workflow*, mesmo fluxo que a
+agenda dispara): gatilho → saúde do container → disparo (202) → consulta do job → resultado → resumo. As execuções
+**automáticas** estão na seção 5.3.*
 
 | Gatilho: segunda, quarta e sexta, 06:00 | `GET /saude`: container livre, commit `4849fdb` (main) |
 |---|---|
 | ![Gatilho do cenário A](docs/img/n8n/02-no-gatilho-seg-qua-sex-06h.jpg) | ![Saúde do container de ETL](docs/img/n8n/03-no-saude-radar-etl-livre.jpg) |
 | **`POST /rodar/cenario-a` com a credencial *Header Auth* (só o nome aparece): job aceito com `job_id`** | **Resultado do job assíncrono: HTTP 200 e o resumo por recurso da bronze** |
 | ![Disparo do cenário A](docs/img/n8n/04-no-dispara-cenario-a-202-job-id.jpg) | ![Resultado do job](docs/img/n8n/05-no-resultado-do-job-200.jpg) |
-| **Resumo: `sucesso`, `com_novidade`, 14 recursos, 2 respostas novas; carga 3,9 s e silver + gold 20,2 s** | **Radar · Cenário A · diário às 11:35, todos os nós em verde** |
+| **Resumo: `sucesso`, `com_novidade`, 14 recursos, 2 respostas novas; carga 3,9 s e silver + gold 20,2 s** | **Radar · Cenário A · diário às 11:35 (execução manual de demonstração), todos os nós em verde** |
 | ![Resumo do sucesso](docs/img/n8n/06-no-resumo-do-sucesso-silver-gold.jpg) | ![Execução do job diário](docs/img/n8n/07-cenario-a-diario-execucao-sucesso.jpg) |
 | **Resumo do diário: 3 séries do BCB `sem_novidade` (já atualizadas às 11:32), silver e gold recalculadas** | **Alerta de falha: registra em `bronze.execucao` e avisa no Telegram; teste controlado em 20/12 11:55, todos os nós em verde** |
 | ![Resumo do job diário](docs/img/n8n/08-cenario-a-diario-resumo-bcb-silver-gold.jpg) | ![Workflow de alerta de falha com o Telegram](docs/img/n8n/11-cenario-a-erro-com-telegram-teste-ok.jpg) |
@@ -246,8 +248,8 @@ duplica fatos quando as duas origens trazem o mesmo dado. Comparação completa 
 
 ![Lista de execuções do n8n](docs/img/n8n/10-lista-de-execucoes.jpg)
 
-*Lista de execuções: o diário (11:35) e o Cenário A (11:32) com sucesso; a versão anterior, síncrona, com sucesso às
-11:19. A linha de erro é a execução **automática** de segunda 14/12 às 06:00: o BCB respondeu HTTP 503 nas séries do dólar
+*Lista de execuções: o diário (11:35) e o Cenário A (11:32) com sucesso, as duas **manuais** (ícone de teste); a versão
+anterior, síncrona, com sucesso às 11:19, também manual. A linha de erro é a execução **automática** de segunda 14/12 às 06:00: o BCB respondeu HTTP 503 nas séries do dólar
 (10813) e do IPCA (433). O fluxo registrou a falha em `bronze.execucao`, a gold anterior foi mantida e a carga seguinte
 trouxe os dados que faltavam.*
 

@@ -14,7 +14,7 @@
 #
 # OBJETIVO: buscar so o que e novo nas fontes: periodos do IBGE novos ou
 #           modificados (pelo /periodos) e dados do BCB a partir da ultima data
-#           salva. E o que o n8n dispara toda semana no cenario A.
+#           salva. E o que o n8n dispara no cenario A (seg/qua/sex 06:00).
 # ENTRADA:  APIs do IBGE e do BCB + bronze.vw_ultimo_periodo (o que ja foi salvo)
 # SAIDA:    bronze.api_resposta e bronze.execucao (acrescenta). Sem dado novo, a
 #           execucao termina como "sem_novidade" e nada e gravado.

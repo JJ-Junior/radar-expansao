@@ -50,6 +50,10 @@ COR_DADO_2 = "#a9cbf3"
 COR_SINAL = {"verde": "#0ca30c", "amarelo": "#fab219", "vermelho": "#d03b3b"}
 COR_SINAL_STREAMLIT = {"verde": "green", "amarelo": "orange", "vermelho": "red"}
 TRACO = "—"
+# Os tres numeros do dolar que aparecem no app, cada um com um uso (texto fixo, igual nas paginas)
+DOLAR_QUAL_E_QUAL = ("Qual dólar é qual: o semáforo usa a **média dos últimos 30 dias** (comparada com os 30 dias "
+                     "anteriores); o gráfico e o cartão mensal usam a **média do mês**; o **último fechamento** é a "
+                     "cotação do dia mais recente publicada pelo Banco Central.")
 # ====================================================================
 
 import pandas as pd

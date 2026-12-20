@@ -858,7 +858,7 @@ arquivo `src/app/app.py`), lendo a gold ao vivo pela API REST. O app **só lê e
 | Arquivo | Conteúdo |
 |---|---|
 | `app.py` | ponto de entrada: `st.set_page_config` (aba "RADAR DE EXPANSÃO · SQUAD DROP DATABASE"), menu no topo (`st.navigation`) com as 6 páginas, cabeçalho da marca e o aviso de contingência |
-| `dados.py` | camada de dados única: lê as 6 tabelas da gold pela API (ou a cópia), acerta tipos e guarda em cache |
+| `dados.py` | camada de dados única: lê as 7 tabelas da gold pela API (ou a cópia), acerta tipos e guarda em cache |
 | `formato.py` | rótulos dos critérios, cores do tema e números no padrão brasileiro |
 | `paginas/visao_geral.py` | semáforo + justificativa, 5 recomendadas em cards (nota, posição, população, 2 pontos fortes), motivo das cidades bem colocadas que ficaram fora, mapa do universo e números de contexto (P7, P8) |
 | `paginas/ranking.py` | filtros por região, UF, faixa de população, nome e elegibilidade; top 10 do recorte; tabela com notas por critério; CSV (`;` e vírgula decimal); **simulador de pesos** opcional: sliders dos 6 critérios refazem só a média ponderada das notas da gold (mesma regra de peso redistribuído), com aviso de simulação e "Voltar ao oficial" — não muda o ranking oficial nem as recomendadas (P2, P4, P5) |
@@ -1027,7 +1027,7 @@ python -m src.pipeline --modo incremental
 - ✅ Limiares do semáforo macro: valores da seção 5.1, guardados em `gold.parametro_ranking` (ajustáveis sem mudar código).
 - ✅ Início do histórico do BCB: 01/01/2015 (`DATA_INICIO` em `src/ingestao/bcb_sgs.py`).
 
-## 12. Extensão experimental: bairros sob demanda (fora do escopo da entrega)
+## 12. Piloto: bairros sob demanda (fora do escopo da entrega)
 
 O squad testou descer o ranking da cidade ao bairro (setores do Censo 2022, endereços do CNEFE e academias ativas do CNPJ, sem
 dado pessoal). O cálculo fica **fora** das camadas bronze/silver/gold oficiais e **fora deste repositório de entrega**: o

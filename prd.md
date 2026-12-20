@@ -200,7 +200,7 @@ Fase 2 do projeto: início em 18/11/2026, **entrega em 20/12/2026**.
 ## 9. Como saber que deu certo
 
 - [x] O pipeline roda do início ao fim, com as duas APIs, sem intervenção manual.
-- [x] O n8n atualiza os dados sozinho toda semana e registra cada execução.
+- [x] O n8n atualiza os dados sozinho (carga completa seg/qua/sex 06:00 e juros e dólar todo dia 05:00) e registra cada execução.
 - [x] Qualquer número da gold pode ser rastreado até a resposta original da API na bronze.
 - [x] O dashboard publicado responde às perguntas P1 a P8.
 - [x] Em 30 segundos, o diretor de expansão identifica as 5 cidades candidatas e o motivo de cada uma.

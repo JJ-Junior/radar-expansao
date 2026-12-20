@@ -215,10 +215,16 @@ def limpar_cache() -> None:
 
 # ------------------------------------------------------------------ pagina
 
-st.title("Bairros")
+st.title("Bairros · piloto sob demanda")
 st.caption(
     "Dentro de uma cidade, quais bairros juntam mais público com renda e menos academias por perto. "
     "O resultado de cada cidade é calculado uma vez, sob demanda, e fica guardado."
+)
+st.warning(
+    "**Piloto, fora do escopo do desafio.** O ranking oficial do Radar é o de cidades (bronze → silver → gold deste "
+    "repositório). Os bairros são um teste do próximo passo, calculado fora das camadas oficiais com setores do Censo "
+    "2022 (IBGE), endereços do CNEFE (IBGE) e academias ativas do CNPJ (Receita Federal), sem dado pessoal.",
+    icon=":material/science:",
 )
 if conexao() is None:
     st.info("O cálculo de bairros sob demanda precisa da conexão com a API da camada gold, que não está "
