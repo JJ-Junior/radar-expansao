@@ -16,6 +16,7 @@ Projeto Integrador do Data Challenger 2 da Pós Tech em Engenharia de Dados & IA
 | | |
 |---|---|
 | **Dashboard publicado** | **https://radar-expansao.streamlit.app** |
+| **Site de apoio** | https://radar-expansao.lovelearning.com.br — a resposta em uma página, para o diretor ([seção 4.1](#41-site-de-apoio)) |
 | **Repositório** | https://github.com/JJ-Junior/radar-expansao |
 | **Planejamento** | [`prd.md`](prd.md) (o que o cliente quer) · [`spec.md`](spec.md) (como construímos) · [`agents.md`](agents.md) (regras para o assistente de IA) |
 | **Processo com IA** | [`prompts/`](prompts/README.md) — um registro por etapa (1 a 8): pedido, entrega e o que o squad ajustou |
@@ -89,8 +90,9 @@ flowchart LR
     B -->|"silver.atualizar()<br/>achata, tipa, trata ausentes"| S[("silver<br/>modelo estrela<br/>5 dimensões + 2 fatos")]
     S -->|"gold.atualizar()<br/>notas, ranking, semáforo"| G[("gold<br/>7 tabelas de consumo")]
     G -->|"API REST<br/>só leitura, só gold"| APP["Streamlit Cloud<br/>src/app"]
-    G -.->|"cópia JSON<br/>contingência"| SNAP["src/app/dados_snapshot"]
-    SNAP -.-> APP
+    G -->|"exportação JSON<br/>src/exportacao"| SNAP["site/dados<br/>JSON da gold"]
+    SNAP --> SITE["Site de apoio<br/>site/ (estático)"]
+    SNAP -.->|"contingência"| APP
 ```
 
 - **Banco:** Postgres do **Supabase** (no projeto, autohospedado via Docker; o mesmo SQL roda no Supabase gerenciado), com
@@ -184,6 +186,23 @@ priorizar e por quê. Prints do app publicado, lendo a gold ao vivo (20/12/2026)
 O app só lê e apresenta: ranking, notas, lista recomendada e semáforo vêm prontos da gold; só a distância do simulador
 (haversine) é calculada no app. Leitura pela API REST com cache de 10 minutos ([`src/app/dados.py`](src/app/dados.py)).
 
+### 4.1 Site de apoio
+
+**https://radar-expansao.lovelearning.com.br** — página única para o diretor da rede: as 5 cidades com o motivo de cada
+uma, o veredito do momento econômico (juros, inflação e dólar) e por que cidades bem colocadas ficaram fora da lista. Quem
+quiser ir além segue para o dashboard. Desenho e código da versão atual: **Rodrigo Vincensi**, do squad. Código em
+[`site/`](site/README.md): HTML, CSS e JavaScript puro, sem build e sem biblioteca de terceiros.
+
+**Como os dados chegam ao site:** o site não calcula nada nem fala com o banco. Ele lê JSONs estáticos exportados da gold
+por `python -m src.exportacao.exportar_site`, que:
+
+1. lê as 7 tabelas `gold.*` e conta as linhas das três camadas;
+2. roda o contrato de qualidade da gold e só grava se ele aprovar;
+3. grava `site/dados/*.json` (contrato em [`site/dados/README.md`](site/dados/README.md)) e a imagem de prévia do link.
+
+O site publicado se atualiza sozinho a partir do repositório, então nova carga + exportação = site novo, com as mesmas
+cidades, frases e veredito da gold. Os mesmos JSONs são a cópia de contingência do dashboard quando a API não responde.
+
 ## 5. Automação com n8n
 
 O n8n mantém o Radar atualizado sem ninguém mexer. Workflows exportados **sem credenciais** em [`n8n/`](n8n/README.md).
@@ -260,7 +279,7 @@ Rode o `00_schemas_roles.sql` de novo depois do passo 3 para aplicar o RLS nas t
 roda sozinha (`python -m src.ingestao.carga_incremental --fonte bcb`). Rodar de novo não duplica nada.
 
 **Dashboard sem banco:** `streamlit run src/app/app.py` abre direto com a cópia de contingência em
-[`src/app/dados_snapshot/`](src/app/dados_snapshot/README.md). Para ler a API ao vivo, preencha `SUPABASE_URL`,
+[`site/dados/`](site/dados/README.md). Para ler a API ao vivo, preencha `SUPABASE_URL`,
 `SUPABASE_ANON_KEY` e `SUPABASE_CHAVE_LEITURA` (token do papel `web_leitor`) no `.env` ou em `.streamlit/secrets.toml`
 (modelo em [`.streamlit/secrets.toml.example`](.streamlit/secrets.toml.example)).
 
@@ -276,8 +295,11 @@ indicadas — passo a passo em [`n8n/README.md`](n8n/README.md).
 ```powershell
 pip install pytest
 python -m pytest -q tests
-python -m src.transformacao.qualidade --snapshot-dir src/app/dados_snapshot
+python -m src.transformacao.qualidade --snapshot-dir site/dados
 ```
+
+**Site de apoio:** depois de uma carga, `python -m src.exportacao.exportar_site` atualiza `site/dados/`; para ver localmente,
+`python -m http.server 8000 --directory site`.
 
 ## 7. Estrutura do repositório
 
@@ -293,8 +315,9 @@ radar-expansao/
 │   ├── transformacao/           bronze → silver → gold, contrato de qualidade da gold
 │   │   └── sql/                 DDL e regras SQL de bronze/, silver/ e gold/ + schemas e papéis
 │   ├── app/                     dashboard Streamlit (páginas em paginas/)
-│   │   └── dados_snapshot/      cópia de contingência da gold + malhas do IBGE do mapa
+│   ├── exportacao/              gold → JSON do site (e contingência do app), malhas do IBGE, prévia do link
 │   └── pipeline.py              orquestração ponta a ponta
+├── site/                        site de apoio estático (dados/ = JSON exportados da gold + malhas do IBGE)
 ├── n8n/                         workflows exportados (sem credenciais), compose do n8n
 │   └── disparador/              container de ETL que o n8n chama no cenário A
 ├── tests/                       testes automatizados (pytest)
@@ -361,5 +384,4 @@ Streamlit e nas credenciais do n8n, e o CI procura segredos versionados a cada p
 ## 10. Squad
 
 **DROP Database — Squad #21001**: José Martins (Junior) · Marco Pereira · Mario Castilho · Rodrigo Oliveira · Rodrigo Vincensi.
-
-Extra fora do escopo do repositório de entrega: site de apoio com a vitrine dos dados, em https://radar-expansao.lovelearning.com.br.
+Site de apoio: Rodrigo Vincensi.

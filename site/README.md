@@ -76,13 +76,14 @@ Endereços do site anterior continuam valendo: `?municipio=<código IBGE>` leva 
 
 ```powershell
 # com o ambiente virtual ativo, na raiz do repositório
-python src/exportacao/baixar_territorio.py   # só quando o IBGE mudar a divisão territorial
-python src/exportacao/exportar_site.py       # regenera site/dados/*.json e a imagem de prévia
+python -m src.exportacao.baixar_territorio   # só quando o IBGE mudar a divisão territorial
+python -m src.exportacao.exportar_site       # regenera site/dados/*.json e a imagem de prévia
 ```
 
 O `exportar_site.py` lê as tabelas `gold.*` com as credenciais do `.env` (o mesmo banco dos scripts de transformação),
 conta as linhas de cada camada (números dos "Bastidores") e confere a soma dos pesos, as notas entre 0 e 100 e a
-quantidade de cidades recomendadas antes de gravar. O site não calcula nota nem escolhe as recomendadas: só lê a gold.
+quantidade de cidades recomendadas antes de gravar; antes disso, roda o contrato de qualidade da gold
+(`src/transformacao/qualidade.py`, relatório em `output/qualidade.json`) e só grava se ele aprovar. O site não calcula nota nem escolhe as recomendadas: só lê a gold.
 Por isso, quando a gold muda, basta exportar e publicar que o site inteiro muda junto: cidades, frases, veredito e mostradores.
 Se os dados passarem de 45 dias, o site mostra um aviso de que a atualização pode ter parado.
 

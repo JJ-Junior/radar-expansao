@@ -287,8 +287,8 @@ As malhas mudam raramente: rode `baixar_territorio.py` só quando o IBGE publica
 
 ```powershell
 # na raiz do repositório, com o ambiente virtual ativo
-python src/exportacao/baixar_territorio.py # uma vez (malhas, malha municipal por UF e territorio.json)
-python src/exportacao/exportar_site.py     # a cada atualização da gold
+python -m src.exportacao.baixar_territorio # uma vez (malhas, malha municipal por UF e territorio.json)
+python -m src.exportacao.exportar_site     # a cada atualização da gold
 ```
 
 Depois, faça commit da pasta `site/dados/`: o deploy do site publica o que estiver no repositório.

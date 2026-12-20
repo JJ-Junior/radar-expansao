@@ -20,8 +20,10 @@
 | `src/ingestao/` | Chamadas às APIs do IBGE e do BCB → bronze | Transformação de dado |
 | `src/transformacao/` | Execução das regras bronze → silver → gold, contrato de qualidade da gold (`qualidade.py`) | Chamadas às APIs |
 | `src/transformacao/sql/` | DDL e transformações SQL de cada camada em `bronze/`, `silver/`, `gold/`, numeradas na ordem de execução (`01_...sql`), e o SQL inicial de schemas, papéis e RLS (`00_schemas_roles.sql`) | Dados, senhas |
-| `src/app/` | Dashboard Streamlit (lê só a gold) e o exportador da cópia de contingência (`exportar_snapshot.py`) | Lógica de cálculo do ranking |
-| `src/app/dados_snapshot/` | Cópia de contingência da gold em JSON colunar + malhas do IBGE usadas no mapa (gerada, nunca editada à mão) | Dado que não veio da gold ou do IBGE |
+| `src/app/` | Dashboard Streamlit (lê só a gold) | Lógica de cálculo do ranking |
+| `src/exportacao/` | Exportação da gold para JSON (`exportar_site.py`), malhas do IBGE (`baixar_territorio.py`) e prévia do link (`gerar_previa.py`) | Regra de negócio |
+| `site/` | Site de apoio estático (HTML, CSS e JavaScript puro, sem build) | Cálculo de nota ou ranking, credenciais |
+| `site/dados/` | JSON colunares exportados da gold + malhas do IBGE; o site lê e o dashboard usa como cópia de contingência (gerado, nunca editado à mão) | Dado que não veio da gold ou do IBGE |
 | `src/pipeline.py` | Orquestração ponta a ponta (estrutura → ingestão → transformação → cópia) | Regra de negócio |
 | `n8n/` | Workflows exportados em `.json` **sem credenciais**, compose do n8n e o disparador HTTP que o n8n chama (`n8n/disparador/`) | Exportação com credenciais, `.env` real, IP, nome de máquina ou domínio interno |
 | `tests/` | Testes automatizados (pytest) que rodam sem banco e sem chaves | Testes que dependem de segredo |

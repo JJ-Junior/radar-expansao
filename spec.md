@@ -1,9 +1,9 @@
 # spec.md — Especificação Técnica do Radar de Expansão
 
 > **v1.0 (20/12/2026) — versão da entrega.**
-> v1.0: estrutura final do repositório (SQL das camadas em `src/transformacao/sql/`, cópia de contingência do dashboard em
-> `src/app/dados_snapshot/`, disparador do cenário A em `n8n/disparador/`); site de apoio, modelos de infraestrutura e o estudo de
-> bairros ficaram fora do repositório de entrega; pendências da seção 11 decididas (cenário A, limiares do semáforo, BCB desde 2015).
+> v1.0: estrutura final do repositório (SQL das camadas em `src/transformacao/sql/`, disparador do cenário A em `n8n/disparador/`,
+> site de apoio em `site/` com os JSON da gold em `site/dados/`, que também são a cópia de contingência do dashboard — seção 9.4);
+> modelos de infraestrutura e o estudo de bairros ficaram fora do repositório de entrega; pendências da seção 11 decididas (cenário A, limiares do semáforo, BCB desde 2015).
 > v0.15: job diário leve do BCB (seções 5.1, 7, 8.1 e 8.3); alerta de falha e sentinela de idade da gold (seções 3.3, 8.1, 8.2 e 9.1);
 > disparo assíncrono do cenário A e trava com heartbeat (seções 8.1 e 8.3); tolerância e carência no teste IPCA IBGE×BCB (seção 4);
 > lacuna de academias sem winsorização (seção 5.4); classificação persistente × transitório por sinal macro (seções 3.3, 5.1 e 5.5).
@@ -72,7 +72,8 @@ flowchart LR
     SV -->|"src/transformacao/sql/gold"| G
     G --> API
     API --> APP["Streamlit Cloud<br/>src/app"]
-    G -.->|"cópia JSON<br/>src/app/exportar_snapshot.py"| SNAP["src/app/dados_snapshot/"]
+    G -->|"exportação JSON<br/>src/exportacao/exportar_site.py"| SNAP["site/dados/"]
+    SNAP --> SITE["Site de apoio<br/>site/ (estático)"]
     SNAP -.->|contingência| APP
 ```
 
@@ -611,7 +612,7 @@ peixe-dourado): classifica cada sinal macro como movimento **persistente** ou **
   do momento atual como `dados_insuficientes` (o job diário mantém o histórico fresco). A unicidade por sinal + data
   (regra 6 do design) é estrutural: PK `mes`/linha única. O limite de nulos por sinal (regra 5 do design) é coberto
   pelas regras de coerência acima — um percentual fixo reprovaria o início legítimo das séries.
-- **Exportação e contrato:** `src/app/exportar_snapshot.py` usa `SELECT *` — as colunas novas fluem para JSON/Parquet sem mudança;
+- **Exportação e contrato:** `src/exportacao/exportar_site.py` usa `SELECT *` — as colunas novas fluem para JSON/Parquet sem mudança;
   `src/transformacao/qualidade.py` valida as colunas novas **só quando presentes** (snapshots anteriores à v0.15 seguem válidos).
 - **Limitações (design §10):** a MML de 365 dias reage devagar (o escore pode levar semanas para cair); o escore
   descreve o passado, não é probabilidade nem previsão; limiares 5% e 80% vivem em parâmetros e podem ser ajustados.
@@ -874,9 +875,9 @@ arquivo `src/app/app.py`), lendo a gold ao vivo pela API REST. O app **só lê e
   - Paginação de 1000 em 1000 linhas (limite da API; `indicadores_municipio` tem 5.571), timeout de 10 s e 2 tentativas por chamada.
   - Cache com `st.cache_data(ttl=600)`: a gold é lida no máximo a cada 10 minutos; trocar de página não chama a API.
 - **Fallback: cópia de contingência da gold no repositório.** Se faltar segredo ou qualquer tabela falhar (timeout, erro HTTP,
-  resposta vazia), o app lê **todas** as tabelas dos JSON da gold em `src/app/dados_snapshot/` (formato colunar `{colunas, linhas}`,
-  contrato em `src/app/dados_snapshot/README.md`, gerados por `python -m src.app.exportar_snapshot`) e mostra no topo de toda
-  página o aviso **"Dados de <data>"** (campo `gerado_em` de `src/app/dados_snapshot/meta.json`) com o motivo. A mensagem nunca exibe o endereço da API.
+  resposta vazia), o app lê **todas** as tabelas dos JSON da gold em `site/dados/` (formato colunar `{colunas, linhas}`,
+  contrato em `site/dados/README.md`, gerados por `python -m src.exportacao.exportar_site`) e mostra no topo de toda
+  página o aviso **"Dados de <data>"** (campo `gerado_em` de `site/dados/meta.json`) com o motivo. A mensagem nunca exibe o endereço da API.
 - **Sentinela de idade (v0.15):** nos **dois** caminhos (API viva e cópia), o app compara a data de cálculo da gold
   (`calculado_em` mais recente do ranking; na cópia, `gerado_em` do `meta.json`) com `idade_maxima_gold_dias` de
   `gold.parametro_ranking` (hoje 3 dias). Passou do limite → faixa de alerta em todas as páginas: o job diário pode estar
@@ -888,8 +889,8 @@ arquivo `src/app/app.py`), lendo a gold ao vivo pela API REST. O app **só lê e
   dado usado (`ref_juros`, `ref_cambio`, `ref_inflacao`); na linha do tempo, a data vai no texto de cada célula e o mês em
   andamento aparece como parcial. O cartão da Selic do mês corrente traz `selic_ultima_data`. Colunas novas ausentes na cópia
   antiga são só omitidas da tela.
-- **Mapa:** pontos nas coordenadas da gold (`latitude`/`longitude` de `gold.ranking_expansao`; na cópia antiga, `src/app/dados_snapshot/territorio.json`)
-  sobre as divisas das UFs desenhadas a partir da malha do IBGE (`src/app/dados_snapshot/malha/ufs.topo.json`), sem servidor de mapas externo.
+- **Mapa:** pontos nas coordenadas da gold (`latitude`/`longitude` de `gold.ranking_expansao`; na cópia antiga, `site/dados/territorio.json`)
+  sobre as divisas das UFs desenhadas a partir da malha do IBGE (`site/dados/malha/ufs.topo.json`), sem servidor de mapas externo.
 - **Tema** em `.streamlit/config.toml`: fundo escuro, verde-limão (`#c4f03b`) só como cor de marca (botões, links, item ativo,
   selo "Recomendada"), escala azul como cor de dado nos gráficos e tabelas, laranja para destacar as recomendadas no mapa e
   verde/amarelo/vermelho só para o semáforo.
@@ -897,7 +898,8 @@ arquivo `src/app/app.py`), lendo a gold ao vivo pela API REST. O app **só lê e
 
 ### 9.2 Segurança do acesso público
 
-Além do app no Streamlit Cloud, só uma coisa tem endereço público: a **API REST de leitura da gold**.
+Além do app no Streamlit Cloud e do site de apoio estático (seção 9.4, que não fala com o banco), só uma coisa tem endereço
+público: a **API REST de leitura da gold**.
 Não há proxy de acesso na frente da API; a proteção fica em camadas no próprio Supabase:
 
 | Camada | Como |
@@ -911,6 +913,7 @@ Não há proxy de acesso na frente da API; a proteção fica em camadas no próp
 | Abuso | o disparador do cenário A não publica porta, exige token e limita POST por IP (429) |
 | Cópia de contingência | validada por contrato (schema, nulos, unicidade, intervalos) no CI e na exportação; o app avisa a idade dos dados |
 | Segredos | `apikey` e token ficam em `st.secrets` no servidor do Streamlit; nunca chegam ao navegador do visitante |
+| Site de apoio | só arquivos estáticos; CSP restrita ao próprio site, às fontes e à estatística de visitas da CDN; todo texto vindo dos dados é escapado |
 
 **Studio e n8n não têm endereço público**: a administração é feita só por túnel SSH. O endereço da API fica apenas no `.env` e
 nos *Secrets* do Streamlit, nunca no repositório.
@@ -927,6 +930,21 @@ nos *Secrets* do Streamlit, nunca no repositório.
   positivas de todos os municípios do raio, incluindo os menores que 50 mil habitantes.
 - Distância em linha reta entre centroides: serve para comparar regiões, não para estimar tempo de deslocamento.
 
+### 9.4 Site de apoio
+
+Página única pública (https://radar-expansao.lovelearning.com.br) para o diretor da rede: as 5 recomendadas com o porquê
+e o ponto de atenção de cada uma, o veredito do momento econômico com os três sinais e as cidades do topo que ficaram fora
+da lista. Desenho e código da versão atual: Rodrigo Vincensi. Detalhes em `site/README.md`.
+
+- **Não calcula nada:** ranking, notas, lista recomendada e semáforo vêm prontos da gold, como no dashboard.
+- **Dados:** `python -m src.exportacao.exportar_site` lê as 7 tabelas `gold.*`, roda o contrato de qualidade
+  (`src/transformacao/qualidade.py`) e só então grava `site/dados/*.json` (formato colunar, contrato em
+  `site/dados/README.md`) e a prévia do link (`site/img/previa.jpg`). Malhas e território do IBGE:
+  `python -m src.exportacao.baixar_territorio` (só quando a divisão territorial muda).
+- **Uma pasta, dois usos:** os mesmos JSON são a cópia de contingência do dashboard (seção 9.1).
+- **Publicação:** o servidor do projeto serve a pasta `site/` a partir de um clone do repositório atualizado a cada
+  10 minutos; não há passo de build.
+
 ## 10. Stack e como rodar
 
 | Camada | Ferramenta |
@@ -936,6 +954,7 @@ nos *Secrets* do Streamlit, nunca no repositório.
 | Automação | n8n **autohospedado via Docker** |
 | Ingestão | Cenário A: container de ETL em Python · Cenário B: nós do n8n |
 | Dashboard | Streamlit + Plotly, publicado no Streamlit Cloud, lendo a gold pela API REST |
+| Site de apoio | HTML + CSS + JavaScript puro (ES modules), sem build; lê os JSON exportados da gold |
 | Qualidade | pytest + ruff + contrato da gold no GitHub Actions (`.github/workflows/quality-security.yml`) |
 | Versionamento | Git + GitHub (repositório público) |
 

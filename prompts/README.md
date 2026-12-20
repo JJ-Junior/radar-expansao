@@ -23,8 +23,8 @@ prompts/
 Cada registro é um arquivo `NN-assunto-curto.md` dentro da pasta da etapa (ex.: `etapa-3-bronze/02-lotes-ibge.md`).
 
 > **Caminhos citados nos registros** refletem a estrutura do repositório **na data de cada registro**. Na versão de
-> entrega (20/12/2026), o SQL das camadas passou de `sql/` para `src/transformacao/sql/`, a cópia de contingência do
-> dashboard de `site/dados/` para `src/app/dados_snapshot/`, o contrato de qualidade para `src/transformacao/qualidade.py`
+> entrega (20/12/2026), o SQL das camadas passou de `sql/` para `src/transformacao/sql/`, o exportador da gold
+> de `src/exportacao/` continua lá (agora como módulo), o contrato de qualidade para `src/transformacao/qualidade.py`
 > e o disparador do n8n de `infra/radar-etl/` para `n8n/disparador/` (estrutura final no `README.md`, seção 7).
 
 ## Modelo de registro
