@@ -1,5 +1,5 @@
 {
-  "gerado_em": "2026-12-20T11:22:30-03:00",
+  "gerado_em": "2026-12-20T13:48:59-03:00",
   "fonte": "gold",
   "eh_previa": false,
   "versao_pesos": "prd-v0.4",
@@ -16,11 +16,11 @@
     "bronze": [
       {
         "tabela": "bronze.api_resposta",
-        "linhas": 457
+        "linhas": 459
       },
       {
         "tabela": "bronze.execucao",
-        "linhas": 178
+        "linhas": 202
       },
       {
         "tabela": "bronze.trava_carga",
@@ -76,7 +76,7 @@
       },
       {
         "tabela": "gold.parametro_ranking",
-        "linhas": 10
+        "linhas": 18
       },
       {
         "tabela": "gold.ranking_criterio",
@@ -93,7 +93,16 @@
     "indicadores_municipio": 5571,
     "ranking_expansao": 687,
     "ranking_criterio": 7,
-    "parametro_ranking": 10,
+    "parametro_ranking": 18,
+    "contexto_macro": 144,
+    "momento_expansao": 70,
+    "momento_atual": 1
+  },
+  "parquet": {
+    "indicadores_municipio": 1,
+    "ranking_expansao": 1,
+    "ranking_criterio": 1,
+    "parametro_ranking": 1,
     "contexto_macro": 144,
     "momento_expansao": 70,
     "momento_atual": 1

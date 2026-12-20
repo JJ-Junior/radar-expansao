@@ -1,7 +1,15 @@
-{"tabela": "gold.parametro_ranking", "gerado_em": "2026-12-20T11:22:30-03:00", "colunas": ["parametro", "valor", "descricao", "versao_pesos"],"linhas":[
+{"tabela": "gold.parametro_ranking", "gerado_em": "2026-12-20T13:48:59-03:00", "colunas": ["parametro", "valor", "descricao", "versao_pesos"],"linhas":[
 ["ano_projecao_populacao",2028.0,"Estimativa: ano da populacao projetada (populacao atual x (1 + crescimento anual) ^ anos ate la)","prd-v0.5"],
 ["faixas_renda_referencia",5.0,"Estimativa: faixas de renda (quintis do universo) usadas na densidade de referencia de academias","prd-v0.5"],
+["idade_maxima_gold_dias",3.0,"Sentinela de idade: idade maxima (dias) da gold antes do dashboard alertar que o pipeline pode estar parado; o job diario a mantem em ~1 dia","prd-v0.8"],
 ["nota_minima_poder_compra",50.0,"Trava de renda: so entra na lista de recomendadas quem tem nota de poder de compra >= este valor (percentil 50 do universo)","prd-v0.4"],
+["persistencia_blocos",12.0,"Persistencia: blocos da janela longa usados no escore (% de blocos cuja direcao concorda com a direcao longa)","prd-v0.8"],
+["persistencia_cobertura_minima_pct",80.0,"Persistencia: cobertura minima (%) de observacoes na janela longa; abaixo disso, dados_insuficientes e escore nulo","prd-v0.8"],
+["persistencia_janela_curta_dias",30.0,"Persistencia: janela curta (dias corridos) das series diarias, ate a data de referencia","prd-v0.8"],
+["persistencia_janela_curta_meses",3.0,"Persistencia: janela curta (meses) do IPCA mensal","prd-v0.8"],
+["persistencia_janela_longa_dias",365.0,"Persistencia: janela longa (dias corridos) das series diarias; a direcao longa compara com a janela longa anterior","prd-v0.8"],
+["persistencia_janela_longa_meses",12.0,"Persistencia: janela longa (meses) do IPCA mensal","prd-v0.8"],
+["persistencia_limiar_transitorio_pct",5.0,"Persistencia: variacao (%) abaixo da qual a direcao e estavel; mesmo limiar do alerta de cambio v0.6","prd-v0.8"],
 ["semaforo_alerta_cambio_30d_pct",5.0,"Semaforo: alta da media do dolar nos ultimos 30 dias contra os 30 dias anteriores que impede o sinal verde (%)","prd-v0.6"],
 ["semaforo_janela_dias",30.0,"Semaforo: janela movel (dias corridos) para cambio e juros, ate o ultimo fechamento do BCB","prd-v0.6"],
 ["semaforo_limiar_dolar_12m_pct",10.0,"Semaforo: alta da media do dolar em 12 meses acima da qual o sinal de cambio e vermelho (%)","prd-v0.6"],
